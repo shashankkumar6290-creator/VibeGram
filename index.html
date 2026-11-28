@@ -2383,6 +2383,14 @@ document.getElementById('activeChatHeader').innerHTML = `
         </div>
       `).join('');
     }
+    const DEFAULT_FIREBASE_CONFIG = {
+  apiKey: "AIzaSyAWUdxjVPc1tQa1g7Tu4B6MsK54KqS51s",
+  authDomain: "vibegram-6985f.firebaseapp.com",
+  projectId: "vibegram-6985f",
+  storageBucket: "vibegram-6985f.firebasestorage.app",
+  messagingSenderId: "176054316441",
+  appId: "1:176054316441:web:31dbab7d52055b390d7708"
+};
 
     // --- BOOTSTRAP ---
     async function init() {
@@ -2390,15 +2398,22 @@ document.getElementById('activeChatHeader').innerHTML = `
       updateSyncBadges();
 
       const savedFb = localStorage.getItem(STORAGE_KEYS.firebaseConfig);
-      if (savedFb) {
-        try {
-          await connectFirebase(JSON.parse(savedFb), true);
-        } catch {
-          refreshSandboxState();
-        }
-      } else {
-        refreshSandboxState();
-      }
+      let configToUse = DEFAULT_FIREBASE_CONFIG;
+if (savedFb) {
+  try {
+    configToUse = JSON.parse(savedFb);
+  } catch {
+    configToUse = DEFAULT_FIREBASE_CONFIG;
+  }
+}
+
+try {
+  await connectFirebase(configToUse, true);
+} catch {
+  refreshSandboxState();
+}
+      
+
 
       if (state.currentUser && !state.currentUser.suspended) {
         enterApp();
