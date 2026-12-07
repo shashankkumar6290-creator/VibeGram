@@ -1280,6 +1280,12 @@ window.persistUserRelations = async function (user) {
       state.users[idx] = { ...state.users[idx], following, blockedUsers };
     }
   }
+if (typeof db !== 'undefined' && typeof doc !== 'undefined' && typeof updateDoc !== 'undefined') {
+  await updateDoc(doc(db, 'users', String(user.id)), {
+    following,
+    blockedUsers,
+  });
+}
 
   try {
     localStorage.setItem(`relations_${user.id}`, JSON.stringify({ following, blockedUsers }));
@@ -1456,6 +1462,35 @@ window.toggleBlockUser = async function (targetUserId) {
   const query = document.getElementById('accountSearchInput')?.value || '';
   window.handleAccountSearch(query);
 };
+async function renderBlockedUsersList(containerId = 'blockedUsersList') {
+  const el = document.getElementById(containerId);
+  if (!el || !state.currentUser) return;
+
+  const blockedIds = typeof window.getBlockedList === 'function'
+    ? window.getBlockedList(state.currentUser)
+    : (Array.isArray(state.currentUser.blockedUsers) ? state.currentUser.blockedUsers : []);
+
+  if (!blockedIds.length) {
+    el.innerHTML = '<p>No blocked users.</p>';
+    return;
+  }
+
+  el.innerHTML = blockedIds.map((uid) => {
+    const u = Array.isArray(state.users) ? state.users.find((item) => item && item.id === uid) : null;
+    const label = (u && (u.name || u.userId || u.id)) || uid;
+    return `<div><span>${label}</span> <button type="button" data-unblock-id="${uid}">Unblock</button></div>`;
+  }).join('');
+
+  el.querySelectorAll('[data-unblock-id]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const targetId = btn.getAttribute('data-unblock-id');
+      if (typeof window.toggleBlockUser === 'function') {
+        await window.toggleBlockUser(targetId);
+        await renderBlockedUsersList(containerId);
+      }
+    });
+  });
+}
 
 window.handleAccountSearch = function (rawQuery) {
   const resultsEl = document.getElementById('accountSearchResults');
@@ -2066,9 +2101,11 @@ if (hasBlockedMember) {
       renderReelsSection();
       renderNotesBar();
       renderChats();
-      if (state.activeView === 'profile') renderProfile();
-      if (state.activeView === 'admin') renderAdminPanel();
+         if (state.activeView === 'profile') {
+      renderProfile();
+      if (typeof renderBlockedUsersList === 'function') renderBlockedUsersList();
     }
+
 
     function renderSidebarUser() {
       const u = state.currentUser;
@@ -2380,7 +2417,13 @@ document.getElementById('activeChatHeader').innerHTML = `
             <div><div class="font-bold text-sm">${myActiveStories.length}</div><div class="text-zinc-400">24h Stories</div></div>
           </div>
         </div>
-      `;
+     <div id="blockedUsersSection" class="mt-4 pt-4 border-t border-zinc-800">
+  <h3 class="text-sm font-semibold text-white mb-2">Blocked Users</h3>
+  <div id="blockedUsersList" class="space-y-2 text-sm text-zinc-400">
+    <p>No blocked users.</p>
+  </div>
+</div>
+ `;
 
       const grid = document.getElementById('profileItemsGrid');
       if (state.profileTab === 'posts') {
@@ -2401,7 +2444,10 @@ document.getElementById('activeChatHeader').innerHTML = `
             `).join('')
           : '<p class="sm:col-span-2 text-xs text-zinc-500 text-center py-8">No active 24-hour stories right now.</p>';
       }
-    }
+     if (typeof renderBlockedUsersList === 'function') {
+    renderBlockedUsersList();
+  }
+ }
 
     function renderAdminPanel() {
       if (!state.currentUser || state.currentUser.role !== 'admin') return;
