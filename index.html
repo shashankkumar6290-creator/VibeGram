@@ -1471,7 +1471,9 @@ window.handleAccountSearch = function (rawQuery) {
   const matches = users.filter(u => {
     if (!u || !state.currentUser || u.id === state.currentUser.id) return false;
     // Hide users who have blocked the current user
-    if (getBlockedList(u).includes(state.currentUser.id)) return false;
+    if (typeof window.isBlockedBetween === 'function' && window.isBlockedBetween(state.currentUser, u)) {
+  return false;
+}
 
     const uname = (u.username || '').toLowerCase();
     const name = (u.displayName || u.name || '').toLowerCase();
@@ -1759,6 +1761,19 @@ window.handleAccountSearch = function (rawQuery) {
         : `dm_${members.join('__')}`;
 
       const existing = state.chats.find(c => c.id === chatId);
+      const hasBlockedMember = Array.isArray(members) && members.some((memberId) => {
+  if (!state.currentUser || memberId === state.currentUser.id) return false;
+  const otherUser = Array.isArray(state.users)
+    ? state.users.find((u) => u.id === memberId)
+    : null;
+  return otherUser ? window.isBlockedBetween(state.currentUser, otherUser) : false;
+});
+
+if (hasBlockedMember) {
+  if (typeof showToast === 'function') showToast('You cannot message this user');
+  return;
+}
+
       if (!existing) {
         await writeDoc('chats', chatId, {
           id: chatId,
@@ -1908,6 +1923,19 @@ window.submitAccountReport = async function () {
     async function appendMessageToChat(chatId, msg) {
   const chat = state.chats.find((c) => c.id === chatId);
   if (!chat) return;
+      const hasBlockedMember = Array.isArray(chat.members) && chat.members.some((memberId) => {
+  if (!state.currentUser || memberId === state.currentUser.id) return false;
+  const otherUser = Array.isArray(state.users)
+    ? state.users.find((u) => u.id === memberId)
+    : null;
+  return otherUser ? window.isBlockedBetween(state.currentUser, otherUser) : false;
+});
+
+if (hasBlockedMember) {
+  if (typeof showToast === 'function') showToast('You cannot message this user');
+  return;
+}
+
   const nextMessages = [...(chat.messages || []), msg];
   chat.messages = nextMessages;
   if (state.cloudConnected && state.db) {
