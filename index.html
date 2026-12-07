@@ -1900,6 +1900,14 @@ window.submitAccountReport = async function () {
     (typeof state.activeChatId === 'string'
       ? state.activeChatId.replace(state.currentUser.id, '').replace(/^[_:-]+|[_:-]+$/g, '')
       : '');
+const recipientUser = chatRecipientId && Array.isArray(state.users)
+  ? state.users.find((u) => u.id === chatRecipientId)
+  : null;
+
+if (recipientUser && typeof window.isBlockedBetween === 'function' && window.isBlockedBetween(state.currentUser, recipientUser)) {
+  if (typeof showToast === 'function') showToast('You cannot message this user');
+  return;
+}
 
   if (chatRecipientId && typeof window.canContactUser === 'function' && !window.canContactUser(chatRecipientId)) {
     return;
