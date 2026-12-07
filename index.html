@@ -2417,12 +2417,6 @@ document.getElementById('activeChatHeader').innerHTML = `
             <div><div class="font-bold text-sm">${myActiveStories.length}</div><div class="text-zinc-400">24h Stories</div></div>
           </div>
         </div>
-     <div id="blockedUsersSection" class="mt-4 pt-4 border-t border-zinc-800">
-  <h3 class="text-sm font-semibold text-white mb-2">Blocked Users</h3>
-  <div id="blockedUsersList" class="space-y-2 text-sm text-zinc-400">
-    <p>No blocked users.</p>
-  </div>
-</div>
  `;
 
       const grid = document.getElementById('profileItemsGrid');
@@ -2444,9 +2438,6 @@ document.getElementById('activeChatHeader').innerHTML = `
             `).join('')
           : '<p class="sm:col-span-2 text-xs text-zinc-500 text-center py-8">No active 24-hour stories right now.</p>';
       }
-     if (typeof renderBlockedUsersList === 'function') {
-    renderBlockedUsersList();
-  }
  }
 
     function renderAdminPanel() {
