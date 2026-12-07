@@ -1,2267 +1,734 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#111827">
-  <title>VibeGram</title>
-
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js"></script>
-
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IRL Pulse — Real-Life Check-Ins & Nearby Meetups</title>
   <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: #121826;
+      --surface-2: #192234;
+      --border: #263248;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --danger: #ef4444;
+      --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      background: #f5f6fa;
-      color: #172033;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
     }
-
-    .panel {
-      background: white;
-      border: 1px solid #e8eaf0;
-      border-radius: 18px;
+    .container {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 20px 16px 48px;
     }
-
-    .navbtn {
-      padding: .65rem .85rem;
-      border-radius: 12px;
-      font-weight: 600;
-      color: #64748b;
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 20px;
     }
-
-    .navbtn.active,
-    .navbtn:hover {
-      background: #ede9fe;
-      color: #6d28d9;
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
     }
-
-    .field {
+    .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--accent-2);
+      box-shadow: 0 0 12px var(--accent-2);
+    }
+    h1 { font-size: 1.35rem; font-weight: 700; }
+    h2 { font-size: 1.05rem; font-weight: 600; margin-bottom: 10px; }
+    .muted { color: var(--muted); font-size: 0.9rem; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .badge.warn { border-color: rgba(245, 158, 11, 0.45); color: #fcd34d; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .auth-box {
+      max-width: 440px;
+      margin: 36px auto;
+    }
+    label {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+      margin-top: 12px;
+    }
+    input, select, textarea {
       width: 100%;
-      border: 1px solid #dbe0ea;
-      border-radius: 12px;
-      padding: .75rem .9rem;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.95rem;
       outline: none;
-      background: white;
     }
-
-    .field:focus {
-      border-color: #8b5cf6;
-      box-shadow: 0 0 0 3px #8b5cf622;
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--accent);
     }
-
-    .primary {
-      background: #6d28d9;
-      color: white;
+    button {
+      cursor: pointer;
+      border: 1px solid transparent;
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      background: var(--accent);
+      color: #06131f;
+      transition: opacity 0.15s ease;
+    }
+    button:hover { opacity: 0.92; }
+    button.secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      border-color: var(--border);
+    }
+    button.danger {
+      background: rgba(239, 68, 68, 0.14);
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+    button.small {
+      padding: 5px 10px;
+      font-size: 0.8rem;
+    }
+    .row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 16px;
+    }
+    @media (max-width: 820px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .feed-item {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
       border-radius: 12px;
-      padding: .7rem 1rem;
-      font-weight: 700;
+      padding: 14px;
+      margin-bottom: 10px;
     }
-
-    .primary:disabled {
-      opacity: .5;
-      cursor: not-allowed;
+    .feed-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 6px;
     }
-
-    .muted {
-      color: #64748b;
+    .msg-list {
+      max-height: 260px;
+      overflow-y: auto;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
     }
-
-    .hidden {
-      display: none !important;
+    .msg {
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      margin-bottom: 8px;
+      font-size: 0.9rem;
     }
+    .status-msg {
+      margin-top: 12px;
+      font-size: 0.88rem;
+      color: #fca5a5;
+      min-height: 20px;
+    }
+    .status-msg.ok { color: #86efac; }
+    .hidden { display: none !important; }
   </style>
 </head>
-
-<body class="min-h-screen">
-
-  <!-- HEADER -->
-  <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
-    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
-
-      <a href="#" class="text-2xl font-black tracking-tight text-violet-700">
-        VibeGram<span class="text-slate-800">.</span>
-      </a>
-
-      <div id="headerUser" class="text-sm muted">
-        Your space to connect
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <span class="dot"></span>
+        <div>
+          <h1>IRL Pulse</h1>
+          <div class="muted">Real-time real-life check-ins &amp; local meetups</div>
+        </div>
       </div>
-
-    </div>
-  </header>
-
-  <main class="max-w-6xl mx-auto p-4">
-
-    <!-- AUTHENTICATION -->
-    <section id="authView" class="max-w-md mx-auto mt-8 panel p-6">
-
-      <h1 class="text-2xl font-bold mb-1">
-        Welcome to VibeGram
-      </h1>
-
-      <p class="muted text-sm mb-5">
-        Connect, share and discover.
-      </p>
-
-      <div class="grid grid-cols-2 bg-slate-100 rounded-xl p-1 mb-5">
-
-        <button id="loginTab"
-          class="py-2 rounded-lg font-semibold bg-white shadow"
-          type="button">
-          Log in
-        </button>
-
-        <button id="signupTab"
-          class="py-2 rounded-lg font-semibold text-slate-500"
-          type="button">
-          Create account
-        </button>
-
+      <div class="row" id="headerActions">
+        <span class="badge" id="dbModeBadge">Connecting to Firebase…</span>
+        <span class="badge hidden" id="userBadge"></span>
+        <button class="secondary small hidden" id="logoutBtn" type="button">Switch Account</button>
       </div>
+    </header>
 
-      <!-- LOGIN FORM -->
-      <form id="loginForm" class="space-y-3">
+    <!-- STEP 1: MANDATORY ACCOUNT CREATION / SIGN-IN -->
+    <section id="authSection" class="card auth-box">
+      <h2>Create or Open Your Account</h2>
+      <p class="muted">Create your account first to post live check-ins, see nearby people, and join meetups.</p>
 
-        <input
-          id="loginUserId"
-          class="field"
-          placeholder="User ID"
-          autocomplete="username"
-          required
-        >
+      <form id="authForm">
+        <label for="nameInput">Display Name</label>
+        <input id="nameInput" type="text" placeholder="e.g., Aarav Sharma" maxlength="40" required />
 
-        <input
-          id="loginPin"
-          class="field"
-          placeholder="PIN (at least 6 characters)"
-          type="password"
-          autocomplete="current-password"
-          minlength="6"
-          required
-        >
+        <label for="userIdInput">User ID (3+ letters, numbers, or _)</label>
+        <input id="userIdInput" type="text" placeholder="e.g., aarav_irl" maxlength="24" required />
 
-        <button class="primary w-full" type="submit">
-          Log in
-        </button>
+        <label for="pinInput">PIN (4–6 digits)</label>
+        <input id="pinInput" type="password" inputmode="numeric" pattern="\d{4,6}" placeholder="4 to 6 digits" maxlength="6" required />
 
+        <div class="row" style="margin-top: 16px;">
+          <button type="submit" style="flex: 1;">Enter IRL Pulse</button>
+        </div>
       </form>
 
-      <!-- SIGNUP FORM -->
-      <form id="signupForm" class="space-y-3 hidden">
-
-        <input
-          id="signupName"
-          class="field"
-          placeholder="Your name"
-          maxlength="50"
-          required
-        >
-
-        <input
-          id="signupUserId"
-          class="field"
-          placeholder="Choose a user ID"
-          maxlength="24"
-          pattern="[A-Za-z0-9_]{3,24}"
-          required
-        >
-
-        <input
-          id="signupPin"
-          class="field"
-          placeholder="Create PIN (at least 6 characters)"
-          type="password"
-          minlength="6"
-          required
-        >
-
-        <button class="primary w-full" type="submit">
-          Create account
-        </button>
-
-      </form>
-
-      <p id="authStatus" class="text-sm mt-4 muted" role="status"></p>
-
-      <p class="text-xs muted mt-5">
-        Use a unique password-like PIN. Do not reuse your banking,
-        device or email password.
-      </p>
-
+      <div id="authStatus" class="status-msg"></div>
     </section>
 
-    <!-- MAIN APPLICATION -->
-    <section id="appView" class="hidden">
+    <!-- STEP 2: MAIN REAL-LIFE CHECK-IN & MEETUP APP -->
+    <main id="appSection" class="hidden">
+      <div class="grid">
+        <div>
+          <!-- Post Live Check-In -->
+          <section class="card">
+            <h2>Post Your Live Check-In</h2>
+            <p class="muted">Share what you are doing right now and your general area/zone so nearby people can connect in real life.</p>
 
-      <div class="grid md:grid-cols-[210px_1fr] gap-4">
+            <form id="checkInForm">
+              <label for="activityInput">What are you up to right now?</label>
+              <input id="activityInput" type="text" placeholder="e.g., Grabbing coffee, outdoor run, chess at park, study session" maxlength="80" required />
 
-        <!-- SIDEBAR -->
-        <aside class="panel p-3 h-fit md:sticky md:top-20">
+              <label for="zoneInput">Area / Neighborhood / Landmark</label>
+              <input id="zoneInput" type="text" placeholder="e.g., Central Park Gate 2, Main Street Cafe" maxlength="60" required />
 
-          <nav class="grid grid-cols-3 md:grid-cols-1 gap-1"
-            aria-label="Main navigation">
+              <label for="windowSelect">Active Window</label>
+              <select id="windowSelect">
+                <option value="30m">Next 30 minutes</option>
+                <option value="1h" selected>Next 1 hour</option>
+                <option value="2h">Next 2 hours</option>
+              </select>
 
-            <button class="navbtn active text-left"
-              data-view="feedView">
-              ⌂ Feed
-            </button>
-
-            <button class="navbtn text-left"
-              data-view="searchView">
-              ⌕ Discover
-            </button>
-
-            <button class="navbtn text-left"
-              data-view="messagesView">
-              ✉ Messages
-            </button>
-
-            <button class="navbtn text-left"
-              data-view="profileView">
-              ◉ Profile
-            </button>
-
-            <button class="navbtn text-left"
-              data-view="adminView"
-              id="adminNav">
-              ⚑ Admin
-            </button>
-
-            <button class="navbtn text-left" id="logoutBtn">
-              ↪ Log out
-            </button>
-
-          </nav>
-        </aside>
-
-        <div class="min-w-0 space-y-4">
-
-          <!-- FEED -->
-          <section id="feedView" class="space-y-4">
-
-            <!-- CREATE POST -->
-            <div class="panel p-4">
-
-              <h2 class="font-bold text-lg mb-3">
-                Share a vibe
-              </h2>
-
-              <form id="postForm" class="space-y-3">
-
-                <textarea
-                  id="postText"
-                  class="field"
-                  rows="3"
-                  maxlength="2000"
-                  placeholder="What's happening?"
-                ></textarea>
-
-                <div class="flex flex-wrap items-center gap-3">
-
-                  <input
-                    id="postMedia"
-                    type="file"
-                    accept="image/*,video/*"
-                    class="text-sm max-w-full"
-                  >
-
-                  <button class="primary" type="submit">
-                    Publish
-                  </button>
-
-                </div>
-
-                <p class="text-xs muted">
-                  Images and videos up to 12 MB.
-                </p>
-
-              </form>
-
-              <p id="postStatus" class="text-sm muted mt-2"></p>
-
-            </div>
-
-            <!-- STORIES -->
-            <div class="panel p-4">
-
-              <h2 class="font-bold mb-3">
-                Stories · 24 hours
-              </h2>
-
-              <form id="storyForm"
-                class="flex flex-wrap gap-2 items-center">
-
-                <input
-                  id="storyText"
-                  class="field flex-1 min-w-0"
-                  maxlength="180"
-                  placeholder="Add a short story"
-                >
-
-                <button class="primary" type="submit">
-                  Add story
-                </button>
-
-              </form>
-
-              <div id="storiesList"
-                class="mt-3 flex flex-wrap gap-2">
+              <div class="row" style="margin-top: 14px;">
+                <button type="submit">Go Live Nearby</button>
+                <button type="button" class="secondary" id="goOfflineBtn">Set Offline</button>
               </div>
-
-            </div>
-
-            <!-- NOTES -->
-            <div class="panel p-4">
-
-              <h2 class="font-bold mb-2">
-                Your note
-              </h2>
-
-              <form id="noteForm" class="flex gap-2">
-
-                <input
-                  id="noteText"
-                  class="field min-w-0"
-                  maxlength="100"
-                  placeholder="A quick note (24 hours)"
-                >
-
-                <button class="primary" type="submit">
-                  Save
-                </button>
-
-              </form>
-
-              <div id="notesList" class="mt-3 space-y-2"></div>
-
-            </div>
-
-            <!-- POSTS -->
-            <div id="postsList" class="space-y-4">
-              <p class="muted">Loading your feed…</p>
-            </div>
-
+            </form>
+            <div id="checkInStatus" class="status-msg ok"></div>
           </section>
 
-          <!-- DISCOVER -->
-          <section id="searchView" class="hidden space-y-4">
-
-            <div class="panel p-4">
-
-              <h2 class="font-bold text-lg mb-3">
-                Discover people
-              </h2>
-
-              <input
-                id="userSearch"
-                class="field"
-                placeholder="Search by name or user ID"
-              >
-
-              <div id="searchResults"
-                class="mt-3 space-y-2">
+          <!-- Live Nearby Feed -->
+          <section class="card">
+            <div class="feed-top">
+              <div>
+                <h2>Active Nearby Right Now</h2>
+                <div class="muted">Live updates from people currently out and open to connecting</div>
               </div>
-
+              <span class="badge" id="activeCountBadge">0 active</span>
             </div>
 
+            <div class="row" style="margin: 12px 0;">
+              <input id="searchInput" type="text" placeholder="Filter by activity, zone, or name…" style="flex: 1;" />
+              <button type="button" class="secondary small" id="unblockAllBtn">Clear Blocked (<span id="blockedCount">0</span>)</button>
+            </div>
+
+            <div id="nearbyFeed"></div>
+          </section>
+        </div>
+
+        <div>
+          <!-- Live Meetup Ping & Lounge Chat -->
+          <section class="card">
+            <h2>Nearby Meetup Lounge</h2>
+            <p class="muted">Coordinate a quick meetup spot or send a live ping to people currently active.</p>
+
+            <div class="msg-list" id="loungeMessages"></div>
+
+            <form id="loungeForm" class="row">
+              <input id="loungeInput" type="text" placeholder="Suggest a spot or time (e.g., 15 mins at fountain)…" maxlength="180" style="flex: 1;" required />
+              <button type="submit">Send</button>
+            </form>
           </section>
 
-          <!-- MESSAGES -->
-          <section id="messagesView" class="hidden space-y-4">
+          <!-- Safety & Report Panel -->
+          <section class="card">
+            <h2>Safety &amp; Report</h2>
+            <p class="muted">Block users locally to hide their check-ins and messages, or submit a report if someone acts inappropriately.</p>
+            <form id="reportForm">
+              <label for="reportTargetId">Target User ID to Report</label>
+              <input id="reportTargetId" type="text" placeholder="e.g., user_id_here" required />
 
-            <div class="panel p-4">
+              <label for="reportReason">Reason</label>
+              <input id="reportReason" type="text" placeholder="Spam, unsafe behavior, impersonation…" required />
 
-              <h2 class="font-bold text-lg mb-3">
-                Direct messages
-              </h2>
-
-              <p class="text-sm muted mb-3">
-                Search for a user, then choose Message on their profile.
-              </p>
-
-              <div id="conversationList" class="space-y-2"></div>
-
-              <div id="chatPanel" class="hidden mt-4 border-t pt-4">
-
-                <div class="flex justify-between items-center gap-2 mb-3">
-
-                  <h3 id="chatHeading" class="font-semibold"></h3>
-
-                  <button id="closeChat"
-                    class="text-sm text-violet-700">
-                    Close
-                  </button>
-
-                </div>
-
-                <div id="chatMessages"
-                  class="h-72 overflow-y-auto bg-slate-50 rounded-xl p-3 space-y-2">
-                </div>
-
-                <form id="messageForm" class="flex gap-2 mt-3">
-
-                  <input
-                    id="messageText"
-                    class="field min-w-0"
-                    maxlength="2000"
-                    placeholder="Write a message…"
-                    required
-                  >
-
-                  <button class="primary" type="submit">
-                    Send
-                  </button>
-
-                </form>
-
+              <div style="margin-top: 12px;">
+                <button type="submit" class="danger">Submit Report</button>
               </div>
-
-            </div>
-
+            </form>
+            <div id="reportStatus" class="status-msg"></div>
           </section>
-
-          <!-- PROFILE -->
-          <section id="profileView" class="hidden space-y-4">
-
-            <div class="panel p-5">
-
-              <div class="flex flex-wrap justify-between gap-3">
-
-                <div>
-
-                  <h2 id="profileName"
-                    class="text-xl font-bold">
-                    My profile
-                  </h2>
-
-                  <p id="profileHandle"
-                    class="muted text-sm">
-                  </p>
-
-                </div>
-
-                <button id="editProfileBtn" class="navbtn">
-                  Edit profile
-                </button>
-
-              </div>
-
-              <p id="profileBio" class="mt-3"></p>
-
-              <div class="flex gap-5 text-sm mt-4">
-
-                <span>
-                  <b id="followersCount">0</b> followers
-                </span>
-
-                <span>
-                  <b id="followingCount">0</b> following
-                </span>
-
-              </div>
-
-              <form id="editProfileForm"
-                class="hidden mt-4 space-y-2">
-
-                <input
-                  id="editName"
-                  class="field"
-                  maxlength="50"
-                  placeholder="Display name"
-                >
-
-                <textarea
-                  id="editBio"
-                  class="field"
-                  maxlength="250"
-                  placeholder="Bio"
-                ></textarea>
-
-                <div class="flex gap-2">
-
-                  <button class="primary" type="submit">
-                    Save
-                  </button>
-
-                  <button id="cancelEdit"
-                    class="navbtn"
-                    type="button">
-                    Cancel
-                  </button>
-
-                </div>
-
-              </form>
-
-            </div>
-
-            <!-- MY POSTS -->
-            <div class="panel p-4">
-
-              <h3 class="font-bold mb-2">
-                My posts
-              </h3>
-
-              <div id="myPosts" class="space-y-3"></div>
-
-            </div>
-
-            <!-- BLOCKED USERS -->
-            <div id="blockedUsersSection" class="panel p-4">
-
-              <h3 class="font-bold mb-2">
-                Blocked users
-              </h3>
-
-              <div id="blockedUsersList" class="space-y-2"></div>
-
-            </div>
-
-          </section>
-
-          <!-- ADMIN -->
-          <section id="adminView" class="hidden">
-
-            <div class="panel p-4">
-
-              <h2 class="font-bold text-lg mb-3">
-                Moderation
-              </h2>
-
-              <div id="adminContent" class="muted text-sm">
-                Admin tools
-              </div>
-
-            </div>
-
-          </section>
-
         </div>
       </div>
-    </section>
-  </main>
-
-<script>
-(() => {
-  "use strict";
-
-  // ==========================================
-  // 1. FIREBASE CONFIGURATION
-  // ==========================================
-
-  const firebaseConfig = {
-    apiKey: "AIzaSyAWUdxjVPc1tQa1g7Tu4B6MsK54KqS51s",
-    authDomain: "vibegram-6985f.firebaseapp.com",
-    projectId: "vibegram-6985f",
-    storageBucket: "vibegram-6985f.firebasestorage.app",
-    messagingSenderId: "176054316441",
-    appId: "1:176054316441:web:31dbab7d52055b390d7708"
-  };
-
-  // ==========================================
-  // 2. GLOBAL VARIABLES
-  // ==========================================
-
-  const $ = (id) => document.getElementById(id);
-
-  const MAX_MEDIA_BYTES = 12 * 1024 * 1024;
-
-  let auth;
-  let db;
-  let storage;
-
-  let currentUser = null;
-  let currentProfile = null;
-
-  let activeChatUser = null;
-  let chatUnsubscribe = null;
-  let feedUnsubscribe = null;
-
-  let usersCache = [];
-
-  const authView = $("authView");
-  const appView = $("appView");
-
-  // ==========================================
-  // 3. HELPER FUNCTIONS
-  // ==========================================
-
-  function setStatus(id, message, isError = false) {
-
-    const node = $(id);
-
-    if (!node) return;
-
-    node.textContent = message;
-
-    node.className =
-      "text-sm mt-3 " +
-      (isError ? "text-red-600" : "text-emerald-700");
-  }
-
-  function usernameEmail(userId) {
-
-    return userId.trim().toLowerCase() +
-      "@vibegram.app";
-
-  }
-
-  function safeText(value) {
-
-    return String(value ?? "").replace(
-      /[&<>"']/g,
-      (char) => ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#39;"
-      }[char])
-    );
-
-  }
-
-  // ==========================================
-  // 4. AUTHENTICATION TABS
-  // ==========================================
-
-  function setAuthTab(tab) {
-
-    const login = tab === "login";
-
-    $("loginForm").classList.toggle("hidden", !login);
-
-    $("signupForm").classList.toggle("hidden", login);
-
-    $("loginTab").className = login
-      ? "py-2 rounded-lg font-semibold bg-white shadow"
-      : "py-2 rounded-lg font-semibold text-slate-500";
-
-    $("signupTab").className = !login
-      ? "py-2 rounded-lg font-semibold bg-white shadow"
-      : "py-2 rounded-lg font-semibold text-slate-500";
-
-    setStatus("authStatus", "");
-
-  }
-
-  // ==========================================
-  // 5. CREATE ACCOUNT
-  // ==========================================
-
-  async function createAccount(event) {
-
-    event.preventDefault();
-
-    const displayName = $("signupName").value.trim();
-
-    const userId = $("signupUserId").value.trim().toLowerCase();
-
-    const pin = $("signupPin").value;
-
-    if (!/^[a-z0-9_]{3,24}$/.test(userId)) {
-
-      return setStatus(
-        "authStatus",
-        "User ID must be 3–24 letters, numbers or underscores.",
-        true
-      );
-
-    }
-
-    if (pin.length < 6) {
-
-      return setStatus(
-        "authStatus",
-        "Use at least 6 characters for your PIN.",
-        true
-      );
-
-    }
-
-    try {
-
-      setStatus("authStatus", "Creating your account…");
-
-      const credential =
-        await auth.createUserWithEmailAndPassword(
-          usernameEmail(userId),
-          pin
-        );
-
-      await db.collection("users")
-        .doc(credential.user.uid)
-        .set({
-
-          uid: credential.user.uid,
-
-          displayName,
-
-          userId,
-
-          bio: "",
-
-          avatar: "",
-
-          role: "user",
-
-          followers: [],
-
-          following: [],
-
-          blockedUsers: [],
-
-          createdAt:
-            firebase.firestore.FieldValue.serverTimestamp()
-
-        });
-
-      setStatus("authStatus", "Account created.");
-
-    } catch (error) {
-
-      setStatus("authStatus", error.message, true);
-
-    }
-
-  }
-
-  // ==========================================
-  // 6. LOGIN
-  // ==========================================
-
-  async function login(event) {
-
-    event.preventDefault();
-
-    const userId = $("loginUserId").value.trim().toLowerCase();
-
-    const pin = $("loginPin").value;
-
-    try {
-
-      setStatus("authStatus", "Logging in…");
-
-      await auth.signInWithEmailAndPassword(
-        usernameEmail(userId),
-        pin
-      );
-
-    } catch (error) {
-
-      setStatus(
-        "authStatus",
-        "Unable to log in. Check your user ID and PIN.",
-        true
-      );
-
-    }
-
-  }
-
-  // ==========================================
-  // 7. LOAD USER PROFILE
-  // ==========================================
-
-  async function loadMyProfile() {
-
-    const snap = await db.collection("users")
-      .doc(currentUser.uid)
-      .get();
-
-    if (!snap.exists) {
-
-      throw new Error("Your profile record is missing.");
-
-    }
-
-    currentProfile = snap.data();
-
-    $("headerUser").textContent =
-      "Signed in as @" + currentProfile.userId;
-
-    $("adminNav").classList.toggle(
-      "hidden",
-      currentProfile.role !== "admin"
-    );
-
-  }
-
-  // ==========================================
-  // 8. AUTH STATE
-  // ==========================================
-
-  function onAuthChanged(user) {
-
-    currentUser = user;
-
-    if (!user) {
-
-      currentProfile = null;
-
-      authView.classList.remove("hidden");
-
-      appView.classList.add("hidden");
-
-      $("headerUser").textContent =
-        "Your space to connect";
-
-      if (feedUnsubscribe) feedUnsubscribe();
-
-      if (chatUnsubscribe) chatUnsubscribe();
-
-      return;
-
-    }
-
-    authView.classList.add("hidden");
-
-    appView.classList.remove("hidden");
-
-    loadMyProfile()
-      .then(() => {
-
-        showView("feedView");
-
-        subscribeFeed();
-
-        renderStoriesAndNotes();
-
-      })
-      .catch((error) => alert(error.message));
-
-  }
-
-  // ==========================================
-  // 9. BLOCKED USER HELPER
-  // ==========================================
-
-  function blockedSet() {
-
-    return new Set(
-      currentProfile?.blockedUsers || []
-    );
-
-  }
-
-  // ==========================================
-  // 10. NAVIGATION
-  // ==========================================
-
-  function showView(viewId) {
-
-    [
-      "feedView",
-      "searchView",
-      "messagesView",
-      "profileView",
-      "adminView"
-    ].forEach((id) => {
-
-      $(id).classList.toggle(
-        "hidden",
-        id !== viewId
-      );
-
-    });
-
-    document.querySelectorAll("[data-view]")
-      .forEach((button) => {
-
-        button.classList.toggle(
-          "active",
-          button.dataset.view === viewId
-        );
-
-      });
-
-    if (viewId === "profileView") renderProfile();
-
-    if (viewId === "messagesView") renderConversationList();
-
-    if (viewId === "adminView") renderAdminPanel();
-
-  }
-
-  // ==========================================
-  // 11. FEED
-  // ==========================================
-
-  function subscribeFeed() {
-
-    if (feedUnsubscribe) feedUnsubscribe();
-
-    feedUnsubscribe = db.collection("posts")
-      .orderBy("createdAt", "desc")
-      .limit(50)
-      .onSnapshot(
-
-        (snapshot) => {
-
-          const posts = snapshot.docs
-            .map((doc) => ({
-              id: doc.id,
-              ...doc.data()
-            }))
-            .filter((post) =>
-              !blockedSet().has(post.authorId)
-            );
-
-          renderPosts(posts, "postsList");
-
-          renderPosts(
-            posts.filter(
-              (post) => post.authorId === currentUser.uid
-            ),
-            "myPosts"
-          );
-
-        },
-
-        (error) => setStatus(
-          "postStatus",
-          error.message,
-          true
-        )
-
-      );
-
-  }
-
-  // ==========================================
-  // 12. EXTERNAL LINKS
-  // ==========================================
-
-  function externalLinkMarkup(text) {
-
-    const match = String(text || "")
-      .match(/https?:\/\/[^\s]+/i);
-
-    if (!match) return "";
-
-    let url;
-
-    try {
-
-      url = new URL(match[0]);
-
-    } catch (_) {
-
-      return "";
-
-    }
-
-    const host = url.hostname.toLowerCase();
-
-    const allowed = [
-      "youtube.com",
-      "www.youtube.com",
-      "youtu.be",
-      "instagram.com",
-      "www.instagram.com",
-      "tiktok.com",
-      "www.tiktok.com",
-      "snapchat.com",
-      "www.snapchat.com"
-    ];
-
-    if (!allowed.includes(host)) return "";
-
-    if (
-      host === "youtu.be" ||
-      host.endsWith("youtube.com")
-    ) {
-
-      const videoId =
-        host === "youtu.be"
-          ? url.pathname.slice(1)
-          : (url.searchParams.get("v") || "");
-
-      if (/^[A-Za-z0-9_-]{6,20}$/.test(videoId)) {
-
-        return `
-          <div class="mt-3 aspect-video">
-
-            <iframe
-              class="w-full h-full rounded-xl"
-              src="https://www.youtube-nocookie.com/embed/${videoId}"
-              title="YouTube video"
-              loading="lazy"
-              allowfullscreen
-              referrerpolicy="strict-origin-when-cross-origin">
-            </iframe>
-
-          </div>
-        `;
-
-      }
-
-    }
-
-    return `
-      <a
-        class="block mt-3 p-3 rounded-xl bg-violet-50 text-violet-800 text-sm underline break-all"
-        href="${safeText(url.href)}"
-        target="_blank"
-        rel="noopener noreferrer">
-
-        Open shared ${safeText(host)} link
-
-      </a>
-    `;
-
-  }
-
-  // ==========================================
-  // 13. POST MEDIA
-  // ==========================================
-
-  function mediaMarkup(post) {
-
-    if (!post.mediaUrl) return "";
-
-    if (post.mediaType?.startsWith("video/")) {
-
-      return `
-        <video
-          class="w-full max-h-96 rounded-xl mt-3"
-          controls
-          src="${safeText(post.mediaUrl)}">
-        </video>
-      `;
-
-    }
-
-    return `
-      <img
-        class="w-full max-h-96 object-cover rounded-xl mt-3"
-        src="${safeText(post.mediaUrl)}"
-        alt="Post media"
-        loading="lazy">
-    `;
-
-  }
-
-  // ==========================================
-  // 14. RENDER POSTS
-  // ==========================================
-
-  function renderPosts(posts, targetId) {
-
-    const target = $(targetId);
-
-    if (!target) return;
-
-    if (!posts.length) {
-
-      target.innerHTML =
-        '<p class="muted text-sm">Nothing here yet. Share the first post!</p>';
-
-      return;
-
-    }
-
-    target.innerHTML = posts.map((post) => `
-
-      <article class="panel p-4">
-
-        <div class="flex justify-between gap-2">
-
-          <div>
-
-            <b>${safeText(post.displayName || "VibeGram user")}</b>
-
-            <span class="muted text-sm">
-              · @${safeText(post.userId || "")}
-            </span>
-
-          </div>
-
-          <button
-            class="text-xs text-red-600"
-            data-report="${safeText(post.id)}"
-            data-author="${safeText(post.authorId)}">
-
-            Report
-
-          </button>
-
-        </div>
-
-        <p class="mt-3 whitespace-pre-wrap break-words">
-          ${safeText(post.text || "")}
-        </p>
-
-        ${externalLinkMarkup(post.text || "")}
-
-        ${mediaMarkup(post)}
-
-        <div class="text-xs muted mt-3">
-
-          ${post.createdAt?.toDate
-            ? post.createdAt.toDate().toLocaleString()
-            : "Just now"}
-
-        </div>
-
-      </article>
-
-    `).join("");
-
-    target.querySelectorAll("[data-report]")
-      .forEach((button) => {
-
-        button.addEventListener("click", () => {
-
-          reportItem(
-            "post",
-            button.dataset.report,
-            button.dataset.author
-          );
-
-        });
-
-      });
-
-  }
-
-  // ==========================================
-  // 15. MEDIA UPLOAD
-  // ==========================================
-
-  async function uploadMedia(file, folder) {
-
-    if (!file) return null;
-
-    if (file.size > MAX_MEDIA_BYTES) {
-
-      throw new Error(
-        "Media must be 12 MB or smaller."
-      );
-
-    }
-
-    if (
-      !file.type.startsWith("image/") &&
-      !file.type.startsWith("video/")
-    ) {
-
-      throw new Error(
-        "Only image and video files are supported."
-      );
-
-    }
-
-    const path =
-      `${folder}/${currentUser.uid}/${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
-
-    const ref = storage.ref().child(path);
-
-    await ref.put(file, {
-      contentType: file.type
-    });
-
-    return {
-
-      url: await ref.getDownloadURL(),
-
-      type: file.type,
-
-      path
-
+    </main>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+    import {
+      getDatabase,
+      ref,
+      get,
+      set,
+      push,
+      onValue,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAWUdxjVPc1tQa1g7Tu4B6MsK54KqS51s",
+      authDomain: "vibegram-6985f.firebaseapp.com",
+      projectId: "vibegram-6985f",
+      storageBucket: "vibegram-6985f.firebasestorage.app",
+      messagingSenderId: "176054316441",
+      appId: "1:176054316441:web:31dbab7d52055b390d7708"
     };
 
-  }
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
 
-  // ==========================================
-  // 16. PUBLISH POST
-  // ==========================================
+    const SESSION_KEY = "irl_pulse_session_v1";
+    const BLOCK_KEY = "irl_pulse_blocked_v1";
 
-  async function publishPost(event) {
+    let currentAccount = null;
+    let useLocalFallback = false;
+    let latestCheckIns = [];
+    let latestMessages = [];
+    let blockedUsers = new Set(JSON.parse(localStorage.getItem(BLOCK_KEY) || "[]"));
 
-    event.preventDefault();
+    const authSection = document.getElementById("authSection");
+    const appSection = document.getElementById("appSection");
+    const authForm = document.getElementById("authForm");
+    const authStatus = document.getElementById("authStatus");
+    const dbModeBadge = document.getElementById("dbModeBadge");
+    const userBadge = document.getElementById("userBadge");
+    const logoutBtn = document.getElementById("logoutBtn");
+    const checkInForm = document.getElementById("checkInForm");
+    const goOfflineBtn = document.getElementById("goOfflineBtn");
+    const checkInStatus = document.getElementById("checkInStatus");
+    const nearbyFeed = document.getElementById("nearbyFeed");
+    const activeCountBadge = document.getElementById("activeCountBadge");
+    const searchInput = document.getElementById("searchInput");
+    const unblockAllBtn = document.getElementById("unblockAllBtn");
+    const blockedCountEl = document.getElementById("blockedCount");
+    const loungeMessages = document.getElementById("loungeMessages");
+    const loungeForm = document.getElementById("loungeForm");
+    const loungeInput = document.getElementById("loungeInput");
+    const reportForm = document.getElementById("reportForm");
+    const reportTargetId = document.getElementById("reportTargetId");
+    const reportReason = document.getElementById("reportReason");
+    const reportStatus = document.getElementById("reportStatus");
 
-    const text = $("postText").value.trim();
-
-    const file = $("postMedia").files[0];
-
-    if (!text && !file) {
-
-      return setStatus(
-        "postStatus",
-        "Write something or choose media.",
-        true
-      );
-
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
     }
 
-    try {
-
-      setStatus("postStatus", "Publishing…");
-
-      const media = await uploadMedia(file, "posts");
-
-      await db.collection("posts").add({
-
-        authorId: currentUser.uid,
-
-        displayName: currentProfile.displayName,
-
-        userId: currentProfile.userId,
-
-        text,
-
-        mediaUrl: media?.url || "",
-
-        mediaType: media?.type || "",
-
-        createdAt:
-          firebase.firestore.FieldValue.serverTimestamp()
-
-      });
-
-      $("postForm").reset();
-
-      setStatus("postStatus", "Your post is live.");
-
-    } catch (error) {
-
-      setStatus("postStatus", error.message, true);
-
+    async function hashPin(pin) {
+      const data = new TextEncoder().encode(pin);
+      const digest = await crypto.subtle.digest("SHA-256", data);
+      return Array.from(new Uint8Array(digest))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
     }
 
-  }
-
-  // ==========================================
-  // 17. STORIES
-  // ==========================================
-
-  async function addStory(event) {
-
-    event.preventDefault();
-
-    const text = $("storyText").value.trim();
-
-    if (!text) return;
-
-    await db.collection("stories").add({
-
-      authorId: currentUser.uid,
-
-      displayName: currentProfile.displayName,
-
-      userId: currentProfile.userId,
-
-      text,
-
-      expiresAt:
-        firebase.firestore.Timestamp.fromDate(
-          new Date(Date.now() + 86400000)
-        ),
-
-      createdAt:
-        firebase.firestore.FieldValue.serverTimestamp()
-
-    });
-
-    $("storyForm").reset();
-
-    renderStoriesAndNotes();
-
-  }
-
-  // ==========================================
-  // 18. NOTES
-  // ==========================================
-
-  async function saveNote(event) {
-
-    event.preventDefault();
-
-    const text = $("noteText").value.trim();
-
-    if (!text) return;
-
-    await db.collection("notes")
-      .doc(currentUser.uid)
-      .set({
-
-        authorId: currentUser.uid,
-
-        text,
-
-        expiresAt:
-          firebase.firestore.Timestamp.fromDate(
-            new Date(Date.now() + 86400000)
-          )
-
-      });
-
-    $("noteForm").reset();
-
-    renderStoriesAndNotes();
-
-  }
-
-  // ==========================================
-  // 19. RENDER STORIES AND NOTES
-  // ==========================================
-
-  async function renderStoriesAndNotes() {
-
-    const now = firebase.firestore.Timestamp.now();
-
-    const [storiesSnap, notesSnap] = await Promise.all([
-
-      db.collection("stories")
-        .where("expiresAt", ">", now)
-        .limit(50)
-        .get(),
-
-      db.collection("notes")
-        .where("expiresAt", ">", now)
-        .limit(50)
-        .get()
-
-    ]);
-
-    const blocked = blockedSet();
-
-    const stories = storiesSnap.docs
-      .map((d) => d.data())
-      .filter((x) => !blocked.has(x.authorId));
-
-    const notes = notesSnap.docs
-      .map((d) => d.data())
-      .filter((x) => !blocked.has(x.authorId));
-
-    $("storiesList").innerHTML = stories.length
-
-      ? stories.map((s) => `
-
-          <span class="rounded-full bg-violet-50 text-violet-800 px-3 py-2 text-sm">
-
-            ${safeText(s.displayName)}:
-            ${safeText(s.text)}
-
-          </span>
-
-        `).join("")
-
-      : '<span class="muted text-sm">No active stories.</span>';
-
-    $("notesList").innerHTML = notes.length
-
-      ? notes.map((n) => `
-
-          <p class="bg-slate-50 rounded-xl p-2 text-sm">
-            ${safeText(n.text)}
-          </p>
-
-        `).join("")
-
-      : '<p class="muted text-sm">No active notes.</p>';
-
-  }
-
-  // ==========================================
-  // 20. SEARCH USERS
-  // ==========================================
-
-  async function searchUsers() {
-
-    const query = $("userSearch").value.trim().toLowerCase();
-
-    if (!query) {
-
-      $("searchResults").innerHTML = "";
-
-      return;
-
-    }
-
-    const snap = await db.collection("users")
-      .limit(100)
-      .get();
-
-    usersCache = snap.docs.map((d) => ({
-      uid: d.id,
-      ...d.data()
-    }));
-
-    const blocked = blockedSet();
-
-    const matches = usersCache.filter((u) =>
-
-      u.uid !== currentUser.uid &&
-
-      !blocked.has(u.uid) &&
-
-      !((u.blockedUsers || []).includes(currentUser.uid)) &&
-
-      (
-        (u.userId || "").toLowerCase().includes(query) ||
-        (u.displayName || "").toLowerCase().includes(query)
-      )
-
-    );
-
-    $("searchResults").innerHTML = matches.length
-
-      ? matches.map((u) => `
-
-          <div class="flex items-center justify-between gap-2 border-b py-3">
-
-            <div>
-
-              <b>${safeText(u.displayName)}</b>
-
-              <p class="text-xs muted">
-                @${safeText(u.userId)}
-              </p>
-
-            </div>
-
-            <div class="flex gap-2">
-
-              <button
-                class="text-violet-700 text-sm"
-                data-follow="${u.uid}">
-
-                Follow
-
-              </button>
-
-              <button
-                class="text-violet-700 text-sm"
-                data-message="${u.uid}">
-
-                Message
-
-              </button>
-
-              <button
-                class="text-red-600 text-sm"
-                data-block="${u.uid}">
-
-                Block
-
-              </button>
-
-            </div>
-
-          </div>
-
-        `).join("")
-
-      : '<p class="muted text-sm">No matching users.</p>';
-
-    $("searchResults")
-      .querySelectorAll("[data-follow]")
-      .forEach((b) => {
-
-        b.addEventListener("click", async () => {
-
-          try {
-
-            await followUser(b.dataset.follow);
-
-            b.textContent = "Following";
-
-          } catch (error) {
-
-            alert(error.message);
-
-          }
-
-        });
-
-      });
-
-    $("searchResults")
-      .querySelectorAll("[data-message]")
-      .forEach((b) => {
-
-        b.addEventListener("click", () =>
-          openChat(b.dataset.message)
-        );
-
-      });
-
-    $("searchResults")
-      .querySelectorAll("[data-block]")
-      .forEach((b) => {
-
-        b.addEventListener("click", () =>
-          blockUser(b.dataset.block)
-        );
-
-      });
-
-  }
-
-  // ==========================================
-  // 21. FOLLOW AND UNFOLLOW
-  // ==========================================
-
-  async function followUser(uid) {
-
-    const ref = db.collection("users").doc(uid);
-
-    await db.runTransaction(async (tx) => {
-
-      const [mine, theirs] = await Promise.all([
-
-        tx.get(
-          db.collection("users").doc(currentUser.uid)
-        ),
-
-        tx.get(ref)
-
-      ]);
-
-      if (!mine.exists || !theirs.exists) {
-
-        throw new Error("User not found.");
-
-      }
-
-      const following = mine.data().following || [];
-
-      const followers = theirs.data().followers || [];
-
-      if (!following.includes(uid)) {
-
-        tx.update(mine.ref, {
-
-          following:
-            firebase.firestore.FieldValue.arrayUnion(uid)
-
-        });
-
-        tx.update(ref, {
-
-          followers:
-            firebase.firestore.FieldValue.arrayUnion(currentUser.uid)
-
-        });
-
+    function setDbMode(fallback) {
+      useLocalFallback = fallback;
+      if (fallback) {
+        dbModeBadge.textContent = "Local Preview Mode (DB Rules/Offline)";
+        dbModeBadge.classList.add("warn");
       } else {
+        dbModeBadge.textContent = "Connected: vibegram-6985f";
+        dbModeBadge.classList.remove("warn");
+      }
+    }
 
-        tx.update(mine.ref, {
+    function saveBlocked() {
+      localStorage.setItem(BLOCK_KEY, JSON.stringify([...blockedUsers]));
+      blockedCountEl.textContent = String(blockedUsers.size);
+      renderFeed();
+      renderMessages();
+    }
 
-          following:
-            firebase.firestore.FieldValue.arrayRemove(uid)
+    function blockUser(targetId) {
+      if (!targetId || targetId === currentAccount?.userId) return;
+      blockedUsers.add(targetId);
+      saveBlocked();
+    }
 
-        });
+    function enterApp(account) {
+      currentAccount = account;
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(account));
+      authSection.classList.add("hidden");
+      appSection.classList.remove("hidden");
+      userBadge.textContent = `${account.name} (@${account.userId})`;
+      userBadge.classList.remove("hidden");
+      logoutBtn.classList.remove("hidden");
+      blockedCountEl.textContent = String(blockedUsers.size);
+      startRealtimeListeners();
+    }
 
-        tx.update(ref, {
+    function resetToAuth() {
+      currentAccount = null;
+      sessionStorage.removeItem(SESSION_KEY);
+      appSection.classList.add("hidden");
+      authSection.classList.remove("hidden");
+      userBadge.classList.add("hidden");
+      logoutBtn.classList.add("hidden");
+      authForm.reset();
+      authStatus.textContent = "";
+    }
 
-          followers:
-            firebase.firestore.FieldValue.arrayRemove(currentUser.uid)
+    logoutBtn.addEventListener("click", resetToAuth);
 
-        });
+    authForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      authStatus.classList.remove("ok");
+      authStatus.textContent = "Checking account…";
 
+      const name = document.getElementById("nameInput").value.trim();
+      const rawId = document.getElementById("userIdInput").value.trim().toLowerCase();
+      const cleanId = rawId.replace(/[^a-z0-9_]/g, "");
+      const pin = document.getElementById("pinInput").value.trim();
+
+      if (!name || cleanId.length < 3 || !/^\d{4,6}$/.test(pin)) {
+        authStatus.textContent = "Please enter your name, a 3+ character User ID, and a 4–6 digit PIN.";
+        return;
       }
 
+      const pinHash = await hashPin(pin);
+      const localKey = `irl_local_user_${cleanId}`;
+
+      try {
+        const userRef = ref(db, `irlUsers/${cleanId}`);
+        const snap = await get(userRef);
+
+        if (snap.exists()) {
+          const existing = snap.val();
+          if (existing.pinHash !== pinHash) {
+            authStatus.textContent = "That User ID is already in use or the PIN did not match.";
+            return;
+          }
+          setDbMode(false);
+          enterApp({ userId: cleanId, name: existing.name });
+          return;
+        }
+
+        const profile = {
+          userId: cleanId,
+          name,
+          pinHash,
+          createdAt: serverTimestamp()
+        };
+        await set(userRef, profile);
+        localStorage.setItem(localKey, JSON.stringify({ userId: cleanId, name, pinHash }));
+        setDbMode(false);
+        enterApp({ userId: cleanId, name });
+      } catch (err) {
+        // Graceful local fallback if Firebase rules block unauthenticated custom auth reads/writes
+        setDbMode(true);
+        const existingLocal = JSON.parse(localStorage.getItem(localKey) || "null");
+        if (existingLocal) {
+          if (existingLocal.pinHash !== pinHash) {
+            authStatus.textContent = "Incorrect PIN for this User ID in local mode.";
+            return;
+          }
+          enterApp({ userId: cleanId, name: existingLocal.name });
+        } else {
+          localStorage.setItem(localKey, JSON.stringify({ userId: cleanId, name, pinHash }));
+          enterApp({ userId: cleanId, name });
+        }
+      }
     });
 
-    await loadMyProfile();
-
-    renderProfile();
-
-  }
-
-  // ==========================================
-  // 22. BLOCK USERS
-  // ==========================================
-
-  async function blockUser(uid) {
-
-    if (!uid || uid === currentUser.uid) return;
-
-    if (!confirm(
-      "Block this user? Their posts and messages will be hidden from your account."
-    )) return;
-
-    await db.collection("users")
-      .doc(currentUser.uid)
-      .update({
-
-        blockedUsers:
-          firebase.firestore.FieldValue.arrayUnion(uid),
-
-        following:
-          firebase.firestore.FieldValue.arrayRemove(uid)
-
-      });
-
-    await db.collection("users")
-      .doc(uid)
-      .update({
-
-        followers:
-          firebase.firestore.FieldValue.arrayRemove(currentUser.uid)
-
-      });
-
-    await loadMyProfile();
-
-    subscribeFeed();
-
-    renderStoriesAndNotes();
-
-    renderProfile();
-
-    if (activeChatUser === uid) closeChat();
-
-  }
-
-  // ==========================================
-  // 23. UNBLOCK USERS
-  // ==========================================
-
-  async function unblockUser(uid) {
-
-    await db.collection("users")
-      .doc(currentUser.uid)
-      .update({
-
-        blockedUsers:
-          firebase.firestore.FieldValue.arrayRemove(uid)
-
-      });
-
-    await loadMyProfile();
-
-    renderProfile();
-
-    subscribeFeed();
-
-  }
-
-  // ==========================================
-  // 24. RENDER BLOCKED USERS
-  // ==========================================
-
-  async function renderBlockedUsersList() {
-
-    const container = $("blockedUsersList");
-
-    if (!container || !currentProfile) return;
-
-    const ids = currentProfile.blockedUsers || [];
-
-    if (!ids.length) {
-
-      container.innerHTML =
-        '<p class="muted text-sm">No blocked users.</p>';
-
-      return;
-
-    }
-
-    const docs = await Promise.all(
-
-      ids.map((uid) =>
-        db.collection("users").doc(uid).get()
-      )
-
-    );
-
-    container.innerHTML = docs.map((doc) => {
-
-      const data = doc.exists
-        ? doc.data()
-        : {
-            displayName: "Unavailable user",
-            userId: "unknown"
-          };
-
-      return `
-
-        <div class="flex justify-between items-center gap-2 border-b py-2">
-
-          <span>
-
-            ${safeText(data.displayName)}
-
-            <span class="muted text-xs">
-              @${safeText(data.userId)}
-            </span>
-
-          </span>
-
-          <button
-            class="text-violet-700 text-sm"
-            data-unblock="${doc.id}">
-
-            Unblock
-
-          </button>
-
-        </div>
-
-      `;
-
-    }).join("");
-
-    container.querySelectorAll("[data-unblock]")
-      .forEach((b) => {
-
-        b.addEventListener("click", () =>
-          unblockUser(b.dataset.unblock)
-        );
-
-      });
-
-  }
-
-  // ==========================================
-  // 25. RENDER PROFILE
-  // ==========================================
-
-  async function renderProfile() {
-
-    if (!currentProfile) return;
-
-    $("profileName").textContent =
-      currentProfile.displayName || "My profile";
-
-    $("profileHandle").textContent =
-      "@" + (currentProfile.userId || "");
-
-    $("profileBio").textContent =
-      currentProfile.bio || "No bio yet.";
-
-    $("followersCount").textContent =
-      (currentProfile.followers || []).length;
-
-    $("followingCount").textContent =
-      (currentProfile.following || []).length;
-
-    $("editName").value =
-      currentProfile.displayName || "";
-
-    $("editBio").value =
-      currentProfile.bio || "";
-
-    await renderBlockedUsersList();
-
-  }
-
-  // ==========================================
-  // 26. EDIT PROFILE
-  // ==========================================
-
-  async function saveProfile(event) {
-
-    event.preventDefault();
-
-    const displayName = $("editName").value.trim();
-
-    const bio = $("editBio").value.trim();
-
-    if (!displayName) {
-
-      return alert("Display name is required.");
-
-    }
-
-    await db.collection("users")
-      .doc(currentUser.uid)
-      .update({
-
-        displayName,
-
-        bio
-
-      });
-
-    await loadMyProfile();
-
-    $("editProfileForm").classList.add("hidden");
-
-    renderProfile();
-
-  }
-
-  // ==========================================
-  // 27. REPORT CONTENT OR USERS
-  // ==========================================
-
-  async function reportItem(type, itemId, reportedUserId) {
-
-    const reason = prompt(
-      "Briefly describe why you are reporting this " + type + ":"
-    );
-
-    if (!reason?.trim()) return;
-
-    await db.collection("reports").add({
-
-      type,
-
-      itemId,
-
-      reportedUserId,
-
-      reporterId: currentUser.uid,
-
-      reason: reason.trim().slice(0, 500),
-
-      status: "open",
-
-      createdAt:
-        firebase.firestore.FieldValue.serverTimestamp()
-
-    });
-
-    alert("Report submitted for review.");
-
-  }
-
-  // ==========================================
-  // 28. DIRECT MESSAGING
-  // ==========================================
-
-  function conversationId(uid1, uid2) {
-
-    return [uid1, uid2].sort().join("_");
-
-  }
-
-  async function openChat(uid) {
-
-    const other = await db.collection("users")
-      .doc(uid)
-      .get();
-
-    if (!other.exists) {
-
-      return alert("User not found.");
-
-    }
-
-    const otherData = other.data();
-
-    if (
-      blockedSet().has(uid) ||
-      (otherData.blockedUsers || []).includes(currentUser.uid)
-    ) {
-
-      return alert("Messaging is unavailable.");
-
-    }
-
-    activeChatUser = uid;
-
-    $("chatPanel").classList.remove("hidden");
-
-    $("chatHeading").textContent =
-      "Chat with " + otherData.displayName;
-
-    if (chatUnsubscribe) chatUnsubscribe();
-
-    const chatId =
-      conversationId(currentUser.uid, uid);
-
-    chatUnsubscribe = db.collection("chats")
-      .doc(chatId)
-      .collection("messages")
-      .orderBy("createdAt", "asc")
-      .limit(100)
-      .onSnapshot((snap) => {
-
-        $("chatMessages").innerHTML =
-          snap.docs.map((d) => {
-
-            const m = d.data();
-
-            return `
-
-              <div class="flex ${
-                m.senderId === currentUser.uid
-                  ? "justify-end"
-                  : "justify-start"
-              }">
-
-                <p class="max-w-[85%] rounded-xl px-3 py-2 text-sm ${
-                  m.senderId === currentUser.uid
-                    ? "bg-violet-100"
-                    : "bg-white border"
-                }">
-
-                  ${safeText(m.text)}
-
-                </p>
-
-              </div>
-
-            `;
-
-          }).join("");
-
-        $("chatMessages").scrollTop =
-          $("chatMessages").scrollHeight;
-
-      });
-
-  }
-
-  function closeChat() {
-
-    if (chatUnsubscribe) chatUnsubscribe();
-
-    chatUnsubscribe = null;
-
-    activeChatUser = null;
-
-    $("chatPanel").classList.add("hidden");
-
-  }
-
-  // ==========================================
-  // 29. SEND MESSAGE
-  // ==========================================
-
-  async function sendMessage(event) {
-
-    event.preventDefault();
-
-    const text = $("messageText").value.trim();
-
-    if (!text || !activeChatUser) return;
-
-    const other = await db.collection("users")
-      .doc(activeChatUser)
-      .get();
-
-    if (
-      !other.exists ||
-      blockedSet().has(activeChatUser) ||
-      (other.data().blockedUsers || []).includes(currentUser.uid)
-    ) {
-
-      return alert("You cannot message this user.");
-
-    }
-
-    const chatId =
-      conversationId(currentUser.uid, activeChatUser);
-
-    await db.collection("chats")
-      .doc(chatId)
-      .collection("messages")
-      .add({
-
-        senderId: currentUser.uid,
-
-        recipientId: activeChatUser,
-
-        text,
-
-        createdAt:
-          firebase.firestore.FieldValue.serverTimestamp()
-
-      });
-
-    $("messageForm").reset();
-
-  }
-
-  // ==========================================
-  // 30. CONVERSATION LIST
-  // ==========================================
-
-  async function renderConversationList() {
-
-    const following = currentProfile?.following || [];
-
-    if (!following.length) {
-
-      $("conversationList").innerHTML =
-        '<p class="muted text-sm">Follow people or find someone in Discover to start a conversation.</p>';
-
-      return;
-
-    }
-
-    const docs = await Promise.all(
-
-      following.map((uid) =>
-        db.collection("users").doc(uid).get()
-      )
-
-    );
-
-    const valid = docs.filter((d) =>
-      d.exists && !blockedSet().has(d.id)
-    );
-
-    $("conversationList").innerHTML =
-      valid.map((d) => `
-
-        <button
-          class="block w-full text-left p-3 rounded-xl bg-slate-50"
-          data-openchat="${d.id}">
-
-          <b>${safeText(d.data().displayName)}</b>
-
-          <span class="muted text-sm">
-            · @${safeText(d.data().userId)}
-          </span>
-
-        </button>
-
-      `).join("");
-
-    $("conversationList")
-      .querySelectorAll("[data-openchat]")
-      .forEach((b) => {
-
-        b.addEventListener("click", () =>
-          openChat(b.dataset.openchat)
-        );
-
-      });
-
-  }
-
-  // ==========================================
-  // 31. ADMIN PANEL
-  // ==========================================
-
-  async function renderAdminPanel() {
-
-    const content = $("adminContent");
-
-    if (!content) return;
-
-    if (
-      !currentProfile ||
-      currentProfile.role !== "admin"
-    ) {
-
-      content.textContent =
-        "You do not have permission to access this panel.";
-
-      return;
-
-    }
-
-    const snap = await db.collection("reports")
-      .where("status", "==", "open")
-      .limit(50)
-      .get();
-
-    if (snap.empty) {
-
-      content.textContent = "No open reports.";
-
-      return;
-
-    }
-
-    content.innerHTML = snap.docs.map((doc) => {
-
-      const r = doc.data();
-
-      return `
-
-        <div class="border-b py-3">
-
-          <p>
-
-            <b>${safeText(r.type)}</b>
-            · ${safeText(r.reason)}
-
-          </p>
-
-          <p class="text-xs muted">
-
-            Reported user:
-            ${safeText(r.reportedUserId || "unknown")}
-
-          </p>
-
-          <button
-            class="text-violet-700 text-sm mt-1"
-            data-resolve="${doc.id}">
-
-            Mark reviewed
-
-          </button>
-
-        </div>
-
-      `;
-
-    }).join("");
-
-    content.querySelectorAll("[data-resolve]")
-      .forEach((b) => {
-
-        b.addEventListener("click", async () => {
-
-          await db.collection("reports")
-            .doc(b.dataset.resolve)
-            .update({
-
-              status: "reviewed",
-
-              reviewedBy: currentUser.uid
-
-            });
-
-          renderAdminPanel();
-
+    checkInForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!currentAccount) return;
+
+      const activity = document.getElementById("activityInput").value.trim();
+      const zoneLabel = document.getElementById("zoneInput").value.trim();
+      const windowCode = document.getElementById("windowSelect").value;
+      if (!activity || !zoneLabel) return;
+
+      const payload = {
+        userId: currentAccount.userId,
+        name: currentAccount.name,
+        activity,
+        zoneLabel,
+        windowCode,
+        active: true,
+        updatedAt: Date.now()
+      };
+
+      try {
+        await set(ref(db, `irlCheckIns/${currentAccount.userId}`), {
+          ...payload,
+          serverTime: serverTimestamp()
         });
+        setDbMode(false);
+        checkInStatus.textContent = `Live at "${zoneLabel}" (${activity}).`;
+      } catch (err) {
+        setDbMode(true);
+        const list = JSON.parse(localStorage.getItem("irl_local_checkins") || "{}");
+        list[currentAccount.userId] = payload;
+        localStorage.setItem("irl_local_checkins", JSON.stringify(list));
+        latestCheckIns = Object.values(list);
+        renderFeed();
+        checkInStatus.textContent = `Live locally at "${zoneLabel}" (${activity}).`;
+      }
+    });
 
-      });
+    goOfflineBtn.addEventListener("click", async () => {
+      if (!currentAccount) return;
+      try {
+        await set(ref(db, `irlCheckIns/${currentAccount.userId}/active`), false);
+        checkInStatus.textContent = "You are now marked offline.";
+      } catch (err) {
+        const list = JSON.parse(localStorage.getItem("irl_local_checkins") || "{}");
+        if (list[currentAccount.userId]) list[currentAccount.userId].active = false;
+        localStorage.setItem("irl_local_checkins", JSON.stringify(list));
+        latestCheckIns = Object.values(list);
+        renderFeed();
+        checkInStatus.textContent = "Marked offline locally.";
+      }
+    });
 
-  }
-
-  // ==========================================
-  // 32. EVENT LISTENERS
-  // ==========================================
-
-  function wireEvents() {
-
-    $("loginTab").addEventListener(
-      "click",
-      () => setAuthTab("login")
-    );
-
-    $("signupTab").addEventListener(
-      "click",
-      () => setAuthTab("signup")
-    );
-
-    $("loginForm").addEventListener(
-      "submit",
-      login
-    );
-
-    $("signupForm").addEventListener(
-      "submit",
-      createAccount
-    );
-
-    $("postForm").addEventListener(
-      "submit",
-      publishPost
-    );
-
-    $("storyForm").addEventListener(
-      "submit",
-      addStory
-    );
-
-    $("noteForm").addEventListener(
-      "submit",
-      saveNote
-    );
-
-    $("messageForm").addEventListener(
-      "submit",
-      sendMessage
-    );
-
-    $("closeChat").addEventListener(
-      "click",
-      closeChat
-    );
-
-    $("editProfileBtn").addEventListener(
-      "click",
-      () => $("editProfileForm").classList.toggle("hidden")
-    );
-
-    $("editProfileForm").addEventListener(
-      "submit",
-      saveProfile
-    );
-
-    $("cancelEdit").addEventListener(
-      "click",
-      () => $("editProfileForm").classList.add("hidden")
-    );
-
-    $("userSearch").addEventListener(
-      "input",
-      searchUsers
-    );
-
-    $("logoutBtn").addEventListener(
-      "click",
-      () => auth.signOut()
-    );
-
-    document.querySelectorAll("[data-view]")
-      .forEach((button) => {
-
-        button.addEventListener(
-          "click",
-          () => showView(button.dataset.view)
+    function renderFeed() {
+      const query = searchInput.value.trim().toLowerCase();
+      const visible = latestCheckIns.filter((item) => {
+        if (!item || !item.active) return false;
+        if (blockedUsers.has(item.userId)) return false;
+        if (!query) return true;
+        return (
+          String(item.name || "").toLowerCase().includes(query) ||
+          String(item.userId || "").toLowerCase().includes(query) ||
+          String(item.activity || "").toLowerCase().includes(query) ||
+          String(item.zoneLabel || "").toLowerCase().includes(query)
         );
-
       });
 
-  }
+      activeCountBadge.textContent = `${visible.length} active`;
 
-  // ==========================================
-  // 33. INITIALIZATION
-  // ==========================================
+      if (visible.length === 0) {
+        nearbyFeed.innerHTML = `<p class="muted">No active check-ins match right now. Post yours above to kick things off.</p>`;
+        return;
+      }
 
-  function init() {
+      nearbyFeed.innerHTML = visible
+        .map((item) => {
+          const isMe = item.userId === currentAccount?.userId;
+          return `
+            <div class="feed-item">
+              <div class="feed-top">
+                <div>
+                  <strong>${escapeHtml(item.name)}</strong>
+                  <span class="muted">@${escapeHtml(item.userId)}</span>
+                </div>
+                <span class="badge">${escapeHtml(item.windowCode || "1h")}</span>
+              </div>
+              <div style="margin-bottom: 6px;">${escapeHtml(item.activity)}</div>
+              <div class="muted" style="margin-bottom: 10px;">Zone: ${escapeHtml(item.zoneLabel)}</div>
+              <div class="row">
+                <button type="button" class="small secondary ping-btn" data-zone="${escapeHtml(item.zoneLabel)}" data-name="${escapeHtml(item.name)}">Ping Meetup</button>
+                ${!isMe ? `<button type="button" class="small danger block-btn" data-uid="${escapeHtml(item.userId)}">Block</button>` : ""}
+                ${!isMe ? `<button type="button" class="small secondary report-btn" data-uid="${escapeHtml(item.userId)}">Report</button>` : ""}
+              </div>
+            </div>
+          `;
+        })
+        .join("");
 
-    wireEvents();
+      nearbyFeed.querySelectorAll(".ping-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          loungeInput.value = `Hey ${btn.dataset.name}, down to meet near ${btn.dataset.zone}?`;
+          loungeInput.focus();
+        });
+      });
 
-    if (!firebaseConfig.apiKey || !firebaseConfig.projectId) {
+      nearbyFeed.querySelectorAll(".block-btn").forEach((btn) => {
+        btn.addEventListener("click", () => blockUser(btn.dataset.uid));
+      });
 
-      setStatus(
-        "authStatus",
-        "Firebase configuration is incomplete.",
-        true
-      );
-
-      return;
-
+      nearbyFeed.querySelectorAll(".report-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          reportTargetId.value = btn.dataset.uid;
+          reportReason.focus();
+        });
+      });
     }
 
-    try {
+    searchInput.addEventListener("input", renderFeed);
+    unblockAllBtn.addEventListener("click", () => {
+      blockedUsers.clear();
+      saveBlocked();
+    });
 
-      firebase.initializeApp(firebaseConfig);
-
-      auth = firebase.auth();
-
-      db = firebase.firestore();
-
-      storage = firebase.storage();
-
-      auth.onAuthStateChanged(onAuthChanged);
-
-    } catch (error) {
-
-      setStatus(
-        "authStatus",
-        "Firebase initialization failed: " + error.message,
-        true
-      );
-
+    function renderMessages() {
+      const visibleMsgs = latestMessages.filter((m) => !blockedUsers.has(m.userId));
+      if (visibleMsgs.length === 0) {
+        loungeMessages.innerHTML = `<p class="muted">No lounge messages yet. Start a nearby meetup thread.</p>`;
+        return;
+      }
+      loungeMessages.innerHTML = visibleMsgs
+        .slice(-40)
+        .map(
+          (m) => `
+          <div class="msg">
+            <div><strong>${escapeHtml(m.name)}</strong> <span class="muted">@${escapeHtml(m.userId)}</span></div>
+            <div>${escapeHtml(m.text)}</div>
+          </div>
+        `
+        )
+        .join("");
+      loungeMessages.scrollTop = loungeMessages.scrollHeight;
     }
 
-  }
+    loungeForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!currentAccount) return;
+      const text = loungeInput.value.trim();
+      if (!text) return;
 
-  document.addEventListener(
-    "DOMContentLoaded",
-    init
-  );
+      const msg = {
+        userId: currentAccount.userId,
+        name: currentAccount.name,
+        text,
+        createdAt: Date.now()
+      };
 
-})();
-</script>
+      loungeInput.value = "";
 
+      try {
+        await set(push(ref(db, "irlLounge")), {
+          ...msg,
+          serverTime: serverTimestamp()
+        });
+        setDbMode(false);
+      } catch (err) {
+        setDbMode(true);
+        const localMsgs = JSON.parse(localStorage.getItem("irl_local_lounge") || "[]");
+        localMsgs.push(msg);
+        localStorage.setItem("irl_local_lounge", JSON.stringify(localMsgs));
+        latestMessages = localMsgs;
+        renderMessages();
+      }
+    });
+
+    reportForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!currentAccount) return;
+      const targetUserId = reportTargetId.value.trim().toLowerCase();
+      const reason = reportReason.value.trim();
+      if (!targetUserId || !reason) return;
+
+      const report = {
+        reporterId: currentAccount.userId,
+        targetUserId,
+        reason,
+        createdAt: Date.now()
+      };
+
+      try {
+        await set(push(ref(db, "irlReports")), {
+          ...report,
+          serverTime: serverTimestamp()
+        });
+        reportStatus.classList.add("ok");
+        reportStatus.textContent = `Report submitted against @${targetUserId}.`;
+      } catch (err) {
+        const localReports = JSON.parse(localStorage.getItem("irl_local_reports") || "[]");
+        localReports.push(report);
+        localStorage.setItem("irl_local_reports", JSON.stringify(localReports));
+        reportStatus.classList.add("ok");
+        reportStatus.textContent = `Report logged locally against @${targetUserId}.`;
+      }
+
+      reportForm.reset();
+    });
+
+    function startRealtimeListeners() {
+      onValue(
+        ref(db, "irlCheckIns"),
+        (snap) => {
+          setDbMode(false);
+          const val = snap.val() || {};
+          latestCheckIns = Object.values(val);
+          renderFeed();
+        },
+        () => {
+          setDbMode(true);
+          const list = JSON.parse(localStorage.getItem("irl_local_checkins") || "{}");
+          latestCheckIns = Object.values(list);
+          renderFeed();
+        }
+      );
+
+      onValue(
+        ref(db, "irlLounge"),
+        (snap) => {
+          setDbMode(false);
+          const val = snap.val() || {};
+          latestMessages = Object.values(val);
+          renderMessages();
+        },
+        () => {
+          setDbMode(true);
+          latestMessages = JSON.parse(localStorage.getItem("irl_local_lounge") || "[]");
+          renderMessages();
+        }
+      );
+    }
+
+    const savedSession = JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null");
+    if (savedSession?.userId && savedSession?.name) {
+      enterApp(savedSession);
+    }
+  </script>
 </body>
 </html>
+
