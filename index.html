@@ -1415,6 +1415,16 @@ window.renderFollowerCount = function (elementId = 'followerCount') {
   if (!el) return;
   el.textContent = `Followers: ${window.getFollowerCount()}`;
 };
+window.isBlockedBetween = function (userA, userB) {
+  if (!userA || !userB) return false;
+  const listA = typeof window.getBlockedList === 'function'
+    ? window.getBlockedList(userA)
+    : (Array.isArray(userA.blockedUsers) ? userA.blockedUsers : []);
+  const listB = typeof window.getBlockedList === 'function'
+    ? window.getBlockedList(userB)
+    : (Array.isArray(userB.blockedUsers) ? userB.blockedUsers : []);
+  return listA.includes(userB.id) || listB.includes(userA.id);
+};
 
 window.toggleBlockUser = async function (targetUserId) {
   if (!state.currentUser || !targetUserId || state.currentUser.id === targetUserId) return;
