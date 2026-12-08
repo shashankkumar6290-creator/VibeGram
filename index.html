@@ -328,6 +328,14 @@
 
     const app = initializeApp(firebaseConfig);
     const db = getDatabase(app);
+        function withTimeout(promise, ms = 2500) {
+      return Promise.race([
+        promise,
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new Error("Firebase request timed out")), ms)
+        )
+      ]);
+    }
 
     const SESSION_KEY = "irl_pulse_session_v1";
     const BLOCK_KEY = "irl_pulse_blocked_v1";
@@ -465,7 +473,7 @@
           pinHash,
           createdAt: serverTimestamp()
         };
-        await set(userRef, profile);
+        await withTimeout(set(userRef, profile), 2500);
         localStorage.setItem(localKey, JSON.stringify({ userId: cleanId, name, pinHash }));
         setDbMode(false);
         enterApp({ userId: cleanId, name });
