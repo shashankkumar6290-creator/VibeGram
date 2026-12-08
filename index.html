@@ -55,6 +55,7 @@
       background: var(--accent); color: #05101c;
     }
     button:hover { opacity: 0.92; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
     button.secondary { background: var(--surface-2); color: var(--text); border-color: var(--border); }
     button.purple { background: var(--accent-2); color: #fff; }
     button.small { padding: 5px 10px; font-size: 0.78rem; }
@@ -245,7 +246,7 @@
         </div>
       </section>
 
-      <!-- TAB 4: SEARCH ACCOUNTS, FOLLOW, SEE FOLLOWERS -->
+      <!-- TAB 4: SEARCH ACCOUNTS, FOLLOW, SEE FOLLOWERS & REPORT REVIEW -->
       <section id="peopleTab" class="tab-panel hidden">
         <div class="grid-2">
           <div class="card">
@@ -255,16 +256,41 @@
             <div id="searchResults" style="margin-top: 12px;"></div>
           </div>
 
-          <div class="card">
-            <h2>Followers & Following</h2>
-            <div class="row" style="margin-bottom: 12px;">
-              <span class="badge">Followers: <strong id="followersCount">0</strong></span>
-              <span class="badge">Following: <strong id="followingCount">0</strong></span>
+          <div>
+            <div class="card">
+              <h2>Followers & Following</h2>
+              <div class="row" style="margin-bottom: 12px;">
+                <span class="badge">Followers: <strong id="followersCount">0</strong></span>
+                <span class="badge">Following: <strong id="followingCount">0</strong></span>
+              </div>
+              <h3>Who Followed You</h3>
+              <div id="followersList" style="margin-bottom: 14px;"></div>
+              <h3>Accounts You Follow</h3>
+              <div id="followingList"></div>
             </div>
-            <h3>Who Followed You</h3>
-            <div id="followersList" style="margin-bottom: 14px;"></div>
-            <h3>Accounts You Follow</h3>
-            <div id="followingList"></div>
+
+            <div class="card">
+              <h2>Report an Account</h2>
+              <p class="muted">Submit a report for admin review.</p>
+              <form id="vgReportForm">
+                <label for="vgReportTarget">Target User ID</label>
+                <input id="vgReportTarget" type="text" placeholder="e.g., user_id_here" required />
+
+                <label for="vgReportReason">Reason</label>
+                <input id="vgReportReason" type="text" placeholder="Spam, harassment, fake account..." required />
+
+                <div style="margin-top: 12px;">
+                  <button type="submit" class="secondary">Submit Report</button>
+                </div>
+              </form>
+              <div id="vgReportStatus"></div>
+            </div>
+
+            <div class="card">
+              <h2>Admin Report Review &amp; Account Suspension</h2>
+              <p class="muted" style="margin-bottom: 10px;">Review submitted reports and decide whether to suspend the reported account.</p>
+              <div id="adminReportsList"></div>
+            </div>
           </div>
         </div>
       </section>
@@ -298,7 +324,6 @@
       doc,
       getDoc,
       setDoc,
-      addDoc,
       deleteDoc,
       collection,
       onSnapshot
@@ -327,6 +352,7 @@
     let allReels = [];
     let allFollows = [];
     let allChats = [];
+    let allReports = [];
     let activeChatPartner = null;
 
     const authView = document.getElementById("authView");
@@ -435,6 +461,35 @@
       );
     }
 
+    function isCurrentUserSuspended() {
+      if (!me) return false;
+      const myRecord = allUsers.find((u) => u.userId === me.userId);
+      return myRecord?.status === "suspended";
+    }
+
+    function enforceSuspensionState() {
+      if (!me) return;
+      const suspended = isCurrentUserSuspended();
+      let banner = document.getElementById("suspendedBanner");
+
+      if (suspended) {
+        if (!banner) {
+          banner = document.createElement("div");
+          banner.id = "suspendedBanner";
+          banner.className = "card";
+          banner.style.borderColor = "rgba(239, 68, 68, 0.6)";
+          banner.innerHTML = `<strong style="color:#fca5a5;">Account Suspended:</strong> <span class="muted">Your account has been suspended after a report review. Posting, following, and messaging are disabled.</span>`;
+          appView.prepend(banner);
+        }
+      } else if (banner) {
+        banner.remove();
+      }
+
+      appView.querySelectorAll("form button[type='submit'], [data-follow]").forEach((btn) => {
+        btn.disabled = suspended;
+      });
+    }
+
     function startSession(user) {
       me = user;
       sessionStorage.setItem(SESSION_KEY, JSON.stringify(user));
@@ -448,6 +503,7 @@
         allUsers = docs;
         renderSearchAndFollow();
         renderChatUsers();
+        enforceSuspensionState();
       });
 
       bindCollection("vgStories", async (docs) => {
@@ -497,6 +553,12 @@
         allChats = docs.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
         renderChatMessages();
       });
+
+      bindCollection("vgReports", (docs) => {
+        allReports = docs.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        renderAdminReports();
+        enforceSuspensionState();
+      });
     }
 
     switchAccountBtn.addEventListener("click", () => {
@@ -538,7 +600,7 @@
           startSession({ userId, name: existing.name });
           return;
         }
-        const profile = { userId, name, pinHash, createdAt: Date.now() };
+        const profile = { userId, name, pinHash, status: "active", createdAt: Date.now() };
         await setDoc(doc(db, "vgUsers", userId), profile);
         startSession({ userId, name });
       } catch {
@@ -549,7 +611,7 @@
           }
           startSession({ userId, name: localMatch.name });
         } else {
-          const profile = { id: userId, userId, name, pinHash, createdAt: Date.now() };
+          const profile = { id: userId, userId, name, pinHash, status: "active", createdAt: Date.now() };
           writeLocalCollection("vgUsers", [...localUsers, profile]);
           startSession({ userId, name });
         }
@@ -559,6 +621,7 @@
     // STORY UPLOAD FROM GALLERY (24h)
     document.getElementById("storyForm").addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (isCurrentUserSuspended()) return;
       const statusEl = document.getElementById("storyStatus");
       statusEl.className = "err";
       const file = document.getElementById("storyFile").files[0];
@@ -588,6 +651,7 @@
     // 24H NOTE
     document.getElementById("noteForm").addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (isCurrentUserSuspended()) return;
       const statusEl = document.getElementById("noteStatus");
       const text = document.getElementById("noteText").value.trim();
       if (!text || !me) return;
@@ -607,6 +671,7 @@
     // POST UPLOAD
     document.getElementById("postForm").addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (isCurrentUserSuspended()) return;
       const statusEl = document.getElementById("postStatus");
       statusEl.className = "err";
       const file = document.getElementById("postFile").files[0];
@@ -636,6 +701,7 @@
     // REEL UPLOAD
     document.getElementById("reelForm").addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (isCurrentUserSuspended()) return;
       const statusEl = document.getElementById("reelStatus");
       statusEl.className = "err";
       const file = document.getElementById("reelFile").files[0];
@@ -753,6 +819,7 @@
     }
 
     async function toggleFollow(targetUserId) {
+      if (isCurrentUserSuspended()) return;
       if (!me || !targetUserId || targetUserId === me.userId) return;
       const edgeId = `${me.userId}__${targetUserId}`;
       const exists = allFollows.some((f) => f.followerId === me.userId && f.followingId === targetUserId);
@@ -789,6 +856,7 @@
                 <div class="row">
                   <button class="small ${isFollowing ? "secondary" : ""}" data-follow="${esc(u.userId)}" type="button">${isFollowing ? "Following" : "Follow"}</button>
                   <button class="small secondary" data-chat="${esc(u.userId)}" type="button">Chat</button>
+                  <button class="small secondary" data-report="${esc(u.userId)}" type="button">Report</button>
                 </div>
               </div>
             `;
@@ -807,6 +875,12 @@
               renderChatUsers();
               renderChatMessages();
             }
+          });
+        });
+        resultsEl.querySelectorAll("[data-report]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            document.getElementById("vgReportTarget").value = btn.dataset.report;
+            document.getElementById("vgReportReason").focus();
           });
         });
       }
@@ -892,6 +966,7 @@
 
     document.getElementById("chatForm").addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (isCurrentUserSuspended()) return;
       if (!me || !activeChatPartner) return;
       const input = document.getElementById("chatInput");
       const text = input.value.trim();
@@ -905,6 +980,89 @@
         text,
         createdAt: Date.now()
       });
+    });
+
+    async function reviewReport(reportId, targetUserId, decision) {
+      if (!me) return;
+      const targetUser = allUsers.find((u) => u.userId === targetUserId);
+      const nextAccountStatus = decision === "suspend" ? "suspended" : "active";
+
+      if (targetUser) {
+        await saveDoc("vgUsers", targetUserId, {
+          ...targetUser,
+          status: nextAccountStatus,
+          reviewedBy: me.userId,
+          reviewedAt: Date.now()
+        });
+      }
+
+      const report = allReports.find((r) => r.id === reportId);
+      if (report) {
+        await saveDoc("vgReports", reportId, {
+          ...report,
+          status: decision === "suspend" ? "suspended" : "dismissed",
+          reviewedBy: me.userId,
+          reviewedAt: Date.now()
+        });
+      }
+    }
+
+    function renderAdminReports() {
+      const box = document.getElementById("adminReportsList");
+      if (!box) return;
+      if (!allReports.length) {
+        box.innerHTML = `<p class="muted">No reports submitted yet.</p>`;
+        return;
+      }
+
+      box.innerHTML = allReports
+        .map((r) => {
+          const targetAcc = allUsers.find((u) => u.userId === r.targetUserId);
+          const accStatus = targetAcc?.status || "active";
+          return `
+            <div class="item-box">
+              <div class="row" style="justify-content: space-between; margin-bottom: 4px;">
+                <strong>Target: @${esc(r.targetUserId)}</strong>
+                <span class="badge">Report: ${esc(r.status || "pending")} · Account: ${esc(accStatus)}</span>
+              </div>
+              <div class="muted" style="margin-bottom: 4px;">Reported by @${esc(r.reporterId)}</div>
+              <div style="margin-bottom: 10px;">Reason: ${esc(r.reason)}</div>
+              <div class="row">
+                <button class="small" style="background: var(--danger); color: #fff;" data-decide="suspend" data-rid="${esc(r.id)}" data-uid="${esc(r.targetUserId)}" type="button">Suspend Account</button>
+                <button class="small secondary" data-decide="dismiss" data-rid="${esc(r.id)}" data-uid="${esc(r.targetUserId)}" type="button">Keep Active</button>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+
+      box.querySelectorAll("[data-decide]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          reviewReport(btn.dataset.rid, btn.dataset.uid, btn.dataset.decide);
+        });
+      });
+    }
+
+    document.getElementById("vgReportForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (isCurrentUserSuspended()) return;
+      const statusEl = document.getElementById("vgReportStatus");
+      const targetUserId = document.getElementById("vgReportTarget").value.trim().toLowerCase();
+      const reason = document.getElementById("vgReportReason").value.trim();
+      if (!me || !targetUserId || !reason) return;
+
+      const id = `report_${Date.now()}_${me.userId}`;
+      await saveDoc("vgReports", id, {
+        reporterId: me.userId,
+        targetUserId,
+        reason,
+        status: "pending",
+        createdAt: Date.now()
+      });
+
+      e.target.reset();
+      statusEl.className = "ok";
+      statusEl.textContent = `Report submitted for @${targetUserId} for review.`;
     });
 
     const saved = JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null");
