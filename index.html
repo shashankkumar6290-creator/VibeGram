@@ -465,6 +465,7 @@
         </div>
       `;
     }
+
     function extractInstagramEmbedUrl(rawUrl) {
       try {
         const u = new URL(rawUrl);
@@ -478,7 +479,7 @@
       return "";
     }
 
-        function mediaHtml(mediaUrl, mimeType = "", externalUrl = "", compact = false) {
+    function mediaHtml(mediaUrl, mimeType = "", externalUrl = "", compact = false) {
       const ext = (externalUrl || "").trim();
       const loc = (mediaUrl || "").trim();
       const source = ext || loc;
@@ -523,8 +524,8 @@
           `;
         }
         return `
-          <div style="margin-top:8px;border-radius:10px;overflow:hidden;background:#000;border:1px solid var(--border);">
-            <iframe src="${esc(igEmbedUrl)}" style="width:100%;min-height:420px;border:0;display:block;" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share" allowfullscreen></iframe>
+          <div style="margin-top:8px;border-radius:10px;overflow:hidden;background:#000;border:1px solid var(--border);height:420px;position:relative;">
+            <iframe src="${esc(igEmbedUrl)}" style="width:100%;height:495px;margin-top:-6px;border:0;display:block;" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share" allowfullscreen></iframe>
           </div>
           <div class="muted" style="margin-top:6px;">If Instagram blocks in-app playback for this link, tap Open App below.</div>
           ${sourceBarHtml(ext)}
@@ -873,6 +874,8 @@
           externalUrl,
           mimeType: file ? file.type : "",
           caption,
+          likes: [],
+          comments: [],
           createdAt: Date.now()
         });
         e.target.reset();
@@ -997,6 +1000,65 @@
       });
     }
 
+    async function toggleReelLike(reelId) {
+      if (isCurrentUserSuspended() || !me) return;
+      const reel = allReels.find((r) => r.id === reelId);
+      if (!reel) return;
+      const currentLikes = Array.isArray(reel.likes) ? [...reel.likes] : [];
+      const idx = currentLikes.indexOf(me.userId);
+      if (idx === -1) {
+        currentLikes.push(me.userId);
+      } else {
+        currentLikes.splice(idx, 1);
+      }
+      const updated = { ...reel, likes: currentLikes };
+      allReels = allReels.map((r) => (r.id === reelId ? updated : r));
+      renderReels();
+      await saveDoc("vgReels", reelId, updated);
+    }
+
+    async function addReelComment(reelId, text) {
+      if (isCurrentUserSuspended() || !me) return;
+      const clean = String(text || "").trim();
+      if (!clean) return;
+      const reel = allReels.find((r) => r.id === reelId);
+      if (!reel) return;
+      const nextComments = [
+        ...(Array.isArray(reel.comments) ? reel.comments : []),
+        {
+          id: `cmt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          userId: me.userId,
+          userName: me.name,
+          text: clean,
+          createdAt: Date.now()
+        }
+      ];
+      const updated = { ...reel, comments: nextComments };
+      allReels = allReels.map((r) => (r.id === reelId ? updated : r));
+      renderReels();
+      await saveDoc("vgReels", reelId, updated);
+    }
+
+    async function shareReel(reel) {
+      const shareUrl = (reel.externalUrl || window.location.href).trim();
+      const shareTitle = `${reel.userName} (@${reel.userId}) on VibeGram`;
+      const shareText = reel.caption ? `${shareTitle}: ${reel.caption}` : shareTitle;
+      try {
+        if (navigator.share) {
+          await navigator.share({ title: shareTitle, text: shareText, url: shareUrl });
+          return;
+        }
+      } catch (err) {
+        if (err?.name === "AbortError") return;
+      }
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        alert("Reel link copied to clipboard!");
+      } catch {
+        prompt("Copy this reel link:", shareUrl);
+      }
+    }
+
     function renderReels() {
       document.getElementById("reelsTabCount").textContent = String(allReels.length);
       const list = document.getElementById("reelsList");
@@ -1007,6 +1069,23 @@
       list.innerHTML = allReels
         .map((r) => {
           const isMine = r.userId === me?.userId;
+          const likes = Array.isArray(r.likes) ? r.likes : [];
+          const comments = Array.isArray(r.comments) ? r.comments : [];
+          const likedByMe = me ? likes.includes(me.userId) : false;
+
+          const commentsHtml = comments.length
+            ? comments
+                .map(
+                  (c) => `
+                    <div style="padding:6px 8px;margin-top:6px;border-radius:8px;background:rgba(9,13,22,0.55);border:1px solid var(--border);">
+                      <strong>${esc(c.userName)}</strong> <span class="muted">@${esc(c.userId)}</span>
+                      <div style="margin-top:2px;">${esc(c.text)}</div>
+                    </div>
+                  `
+                )
+                .join("")
+            : `<div class="muted" style="margin-top:6px;">No comments yet.</div>`;
+
           return `
             <div class="item-box">
               <div class="row" style="justify-content: space-between;">
@@ -1015,6 +1094,22 @@
               </div>
               <p style="margin-top: 6px;">${esc(r.caption)}</p>
               <div class="media-box">${mediaHtml(r.mediaUrl, r.mimeType, r.externalUrl, false)}</div>
+
+              <div class="row" style="margin-top: 10px; gap: 8px;">
+                <button class="small ${likedByMe ? "" : "secondary"} like-reel-btn" data-like-reel="${esc(r.id)}" type="button">
+                  ${likedByMe ? "Liked" : "Like"} (${likes.length})
+                </button>
+                <span class="badge">Comments (${comments.length})</span>
+                <button class="small secondary share-reel-btn" data-share-reel="${esc(r.id)}" type="button">Share</button>
+              </div>
+
+              <div style="margin-top: 10px;">
+                ${commentsHtml}
+                <form class="row reel-comment-form" data-cmt-reel="${esc(r.id)}" style="margin-top: 8px;">
+                  <input type="text" placeholder="Add a comment..." maxlength="200" style="flex: 1;" required />
+                  <button class="small" type="submit">Comment</button>
+                </form>
+              </div>
             </div>
           `;
         })
@@ -1025,6 +1120,27 @@
           await removeDoc("vgReels", btn.dataset.delReel);
           allReels = allReels.filter((x) => x.id !== btn.dataset.delReel);
           renderReels();
+        });
+      });
+
+      list.querySelectorAll(".like-reel-btn").forEach((btn) => {
+        btn.addEventListener("click", () => toggleReelLike(btn.dataset.likeReel));
+      });
+
+      list.querySelectorAll(".share-reel-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const reel = allReels.find((x) => x.id === btn.dataset.shareReel);
+          if (reel) shareReel(reel);
+        });
+      });
+
+      list.querySelectorAll(".reel-comment-form").forEach((form) => {
+        form.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const input = form.querySelector("input");
+          const val = input.value;
+          input.value = "";
+          await addReelComment(form.dataset.cmtReel, val);
         });
       });
     }
