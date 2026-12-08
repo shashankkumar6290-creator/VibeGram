@@ -63,6 +63,16 @@
       border-color: rgba(239, 68, 68, 0.45);
     }
     button.small { padding: 5px 10px; font-size: 0.78rem; }
+    .open-app-btn {
+      display: inline-block; padding: 5px 11px; border-radius: 8px;
+      background: var(--surface); color: var(--accent); border: 1px solid var(--border);
+      font-weight: 600; font-size: 0.78rem; text-decoration: none;
+    }
+    .source-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-top: 8px; padding: 7px 10px; border-radius: 10px;
+      background: rgba(9, 13, 22, 0.65); border: 1px solid var(--border);
+    }
     .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
     .tab-btn.active { background: var(--accent); color: #05101c; border-color: var(--accent); }
@@ -185,13 +195,13 @@
         <div class="grid-2">
           <div class="card">
             <h2>Add Story From Gallery or Link (24h)</h2>
-            <p class="muted">Pick a small gallery file (under ~1.8 MB) OR paste a direct video (.mp4/.webm), image, or YouTube link.</p>
+            <p class="muted">Pick a small gallery file (under ~1.8 MB) OR paste a video/image/social link.</p>
             <form id="storyForm">
               <label for="storyFile">Gallery File (Optional if Link Provided, under ~1.8 MB)</label>
               <input id="storyFile" type="file" accept="image/*,video/*" />
 
-              <label for="storyUrl">Direct Video (.mp4 / .webm) / Image / YouTube Link</label>
-              <input id="storyUrl" type="url" placeholder="https://.../video.mp4 or https://youtu.be/..." />
+              <label for="storyUrl">Video / Image / Instagram / YouTube / TikTok / Snapchat Link</label>
+              <input id="storyUrl" type="url" placeholder="https://..." />
 
               <label for="storyCaption">Caption (Optional)</label>
               <input id="storyCaption" type="text" placeholder="Say something about this moment..." maxlength="100" />
@@ -225,8 +235,8 @@
               <label for="postFile">Gallery File (Optional, under ~1.8 MB)</label>
               <input id="postFile" type="file" accept="image/*,video/*" />
 
-              <label for="postUrl">Direct Video / Image / YouTube Link (Optional)</label>
-              <input id="postUrl" type="url" placeholder="https://.../photo.jpg or video.mp4" />
+              <label for="postUrl">Photo / Video / Instagram / YouTube / TikTok / Snapchat Link (Optional)</label>
+              <input id="postUrl" type="url" placeholder="https://..." />
 
               <label for="postCaption">Post Caption</label>
               <textarea id="postCaption" rows="3" placeholder="Write your post..." maxlength="400" required></textarea>
@@ -244,8 +254,8 @@
               <label for="reelFile">Gallery Video (Optional if Link Provided, under ~1.8 MB)</label>
               <input id="reelFile" type="file" accept="video/*" />
 
-              <label for="reelUrl">Direct Video (.mp4 / .webm) or YouTube Link</label>
-              <input id="reelUrl" type="url" placeholder="https://.../reel.mp4 or https://youtube.com/..." />
+              <label for="reelUrl">Video / Instagram / YouTube / TikTok / Snapchat Link</label>
+              <input id="reelUrl" type="url" placeholder="https://..." />
 
               <label for="reelCaption">Reel Caption</label>
               <input id="reelCaption" type="text" placeholder="Describe your reel..." maxlength="140" required />
@@ -393,7 +403,7 @@
       return new Promise((resolve, reject) => {
         if (!file) return resolve("");
         if (file.size > 1800000) {
-          return reject(new Error("Please choose a smaller gallery file (under ~1.8 MB) or paste a direct video (.mp4/.webm) or YouTube link instead."));
+          return reject(new Error("Please choose a smaller gallery file (under ~1.8 MB) or paste a link instead."));
         }
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result || ""));
@@ -416,6 +426,19 @@
       return "";
     }
 
+    function detectSourceName(rawUrl) {
+      try {
+        const host = new URL(rawUrl).hostname.toLowerCase();
+        if (host.includes("instagram.com")) return "Instagram";
+        if (host.includes("youtube.com") || host.includes("youtu.be")) return "YouTube";
+        if (host.includes("tiktok.com")) return "TikTok";
+        if (host.includes("snapchat.com")) return "Snapchat";
+        return host.replace(/^www\./, "") || "Source Link";
+      } catch {
+        return "Source Link";
+      }
+    }
+
     function isDirectVideo(source, mimeType) {
       return (
         source.startsWith("data:video/") ||
@@ -432,37 +455,57 @@
       );
     }
 
+    function sourceBarHtml(url) {
+      if (!url || url.startsWith("data:")) return "";
+      const sourceName = detectSourceName(url);
+      return `
+        <div class="source-bar" onclick="event.stopPropagation()">
+          <span class="muted">Source: <strong style="color:var(--text);">${esc(sourceName)}</strong></span>
+          <a class="open-app-btn" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open App</a>
+        </div>
+      `;
+    }
+
     function mediaHtml(mediaUrl, mimeType = "", externalUrl = "", compact = false) {
-      const source = (externalUrl || mediaUrl || "").trim();
+      const ext = (externalUrl || "").trim();
+      const loc = (mediaUrl || "").trim();
+      const source = ext || loc;
       if (!source) return "";
 
       if (isDirectVideo(source, mimeType)) {
         const fallbackId = `vid_err_${Math.random().toString(36).slice(2, 9)}`;
         return `
           <video src="${esc(source)}" controls playsinline preload="metadata" onerror="document.getElementById('${fallbackId}')?.classList.remove('hidden')"></video>
-          <div id="${fallbackId}" class="err hidden" style="margin-top:6px;">
-            Video could not play directly in this browser.
-            ${!source.startsWith("data:") ? `<div style="margin-top:6px;"><a href="${esc(source)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:6px 12px;border-radius:8px;background:var(--accent);color:#05101c;font-weight:600;font-size:0.82rem;text-decoration:none;">View on App</a></div>` : ""}
-          </div>
+          <div id="${fallbackId}" class="muted hidden" style="margin-top:6px;">Could not play inline in this browser.</div>
+          ${sourceBarHtml(ext)}
         `;
       }
 
       if (isDirectImage(source, mimeType)) {
-        return `<img src="${esc(source)}" alt="Media" />`;
+        return `
+          <img src="${esc(source)}" alt="Media" />
+          ${sourceBarHtml(ext)}
+        `;
       }
 
       const ytId = extractYouTubeId(source);
       if (ytId) {
         if (compact) {
-          return `<div class="muted" style="margin-top:6px;">YouTube Video (tap to watch on app)</div>`;
+          return `
+            <div class="muted" style="margin-top:6px;">YouTube Video</div>
+            ${sourceBarHtml(ext)}
+          `;
         }
-        return `<div style="margin-top:8px;position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:10px;background:#000;"><iframe src="https://www.youtube.com/embed/${esc(ytId)}" style="position:absolute;top:0;left:0;width:100%;height:100%;border:0;" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>`;
+        return `
+          <div style="margin-top:8px;position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:10px;background:#000;"><iframe src="https://www.youtube.com/embed/${esc(ytId)}" style="position:absolute;top:0;left:0;width:100%;height:100%;border:0;" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>
+          ${sourceBarHtml(ext)}
+        `;
       }
 
       return `
-        <div class="item-box" style="margin-top: 8px;">
-          <div class="muted" style="margin-bottom: 8px; word-break: break-all;">${esc(source)}</div>
-          <a href="${esc(source)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:6px 12px;border-radius:8px;background:var(--accent);color:#05101c;font-weight:600;font-size:0.82rem;text-decoration:none;">View on App</a>
+        <div class="item-box" style="margin-top: 8px; margin-bottom: 0;">
+          <div class="muted">Link attached (opens in external app)</div>
+          ${sourceBarHtml(ext)}
         </div>
       `;
     }
@@ -700,7 +743,7 @@
       const externalUrl = document.getElementById("storyUrl").value.trim();
       const caption = document.getElementById("storyCaption").value.trim();
       if ((!file && !externalUrl) || !me) {
-        statusEl.textContent = "Choose a gallery file (under ~1.8 MB) or paste a direct video/image/YouTube link.";
+        statusEl.textContent = "Choose a gallery file (under ~1.8 MB) or paste a link.";
         return;
       }
 
@@ -787,7 +830,7 @@
       const externalUrl = document.getElementById("reelUrl").value.trim();
       const caption = document.getElementById("reelCaption").value.trim();
       if ((!file && !externalUrl) || !caption || !me) {
-        statusEl.textContent = "Choose a gallery video (under ~1.8 MB) or paste a direct video/YouTube link.";
+        statusEl.textContent = "Choose a gallery video (under ~1.8 MB) or paste a link.";
         return;
       }
 
@@ -826,10 +869,12 @@
           const isMine = s.userId === me?.userId;
           return `
             <div class="story-pill" data-sid="${esc(s.id)}">
-              <strong>${esc(s.userName)}</strong>
+              <div class="row" style="justify-content: space-between; gap: 4px;">
+                <strong>${esc(s.userName)}</strong>
+                ${isMine ? `<button class="small danger-btn del-story-btn" data-del-story="${esc(s.id)}" type="button">Delete</button>` : ""}
+              </div>
               <div class="muted">@${esc(s.userId)} · ${hrsLeft}h left</div>
               ${mediaHtml(s.mediaUrl, s.mimeType, s.externalUrl, true)}
-              ${isMine ? `<div style="margin-top:6px;"><button class="small danger-btn del-story-btn" data-del-story="${esc(s.id)}" type="button">Delete</button></div>` : ""}
             </div>
           `;
         })
@@ -855,7 +900,7 @@
             <div class="row" style="justify-content: space-between; margin-bottom: 6px;">
               <strong>${esc(story.userName)} (@${esc(story.userId)})</strong>
               <div class="row">
-                ${isMine ? `<button class="small danger-btn" id="viewerDelStoryBtn" type="button">Delete Story</button>` : ""}
+                ${isMine ? `<button class="small danger-btn" id="viewerDelStoryBtn" type="button">Delete</button>` : ""}
                 <button class="small secondary" id="closeStoryBtn" type="button">Close</button>
               </div>
             </div>
