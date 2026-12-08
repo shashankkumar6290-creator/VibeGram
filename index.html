@@ -465,8 +465,20 @@
         </div>
       `;
     }
+    function extractInstagramEmbedUrl(rawUrl) {
+      try {
+        const u = new URL(rawUrl);
+        if (!u.hostname.toLowerCase().includes("instagram.com")) return "";
+        const cleanPath = u.pathname.replace(/\/+$/, "");
+        if (/^\/(p|reel|reels|tv)\/[^/]+$/i.test(cleanPath)) {
+          const normalized = cleanPath.replace(/^\/reels\//i, "/reel/");
+          return `https://www.instagram.com${normalized}/embed/`;
+        }
+      } catch {}
+      return "";
+    }
 
-    function mediaHtml(mediaUrl, mimeType = "", externalUrl = "", compact = false) {
+        function mediaHtml(mediaUrl, mimeType = "", externalUrl = "", compact = false) {
       const ext = (externalUrl || "").trim();
       const loc = (mediaUrl || "").trim();
       const source = ext || loc;
@@ -502,9 +514,26 @@
         `;
       }
 
+      const igEmbedUrl = extractInstagramEmbedUrl(source);
+      if (igEmbedUrl) {
+        if (compact) {
+          return `
+            <div class="muted" style="margin-top:6px;">Instagram Reel / Post</div>
+            ${sourceBarHtml(ext)}
+          `;
+        }
+        return `
+          <div style="margin-top:8px;border-radius:10px;overflow:hidden;background:#000;border:1px solid var(--border);">
+            <iframe src="${esc(igEmbedUrl)}" style="width:100%;min-height:420px;border:0;display:block;" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share" allowfullscreen></iframe>
+          </div>
+          <div class="muted" style="margin-top:6px;">If Instagram blocks in-app playback for this link, tap Open App below.</div>
+          ${sourceBarHtml(ext)}
+        `;
+      }
+
       return `
         <div class="item-box" style="margin-top: 8px; margin-bottom: 0;">
-          <div class="muted">Link attached (opens in external app)</div>
+          <div class="muted">Playable in-app only for direct video (.mp4/.webm) or YouTube links</div>
           ${sourceBarHtml(ext)}
         </div>
       `;
