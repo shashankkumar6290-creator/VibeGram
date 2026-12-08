@@ -76,7 +76,7 @@
       border: 2px solid var(--accent-2); border-radius: 12px; padding: 8px; cursor: pointer;
     }
     .story-pill img, .story-pill video, .media-box img, .media-box video {
-      width: 100%; max-height: 320px; object-fit: cover; border-radius: 10px; display: block; margin-top: 6px;
+      width: 100%; max-height: 320px; object-fit: cover; border-radius: 10px; display: block; margin-top: 6px; background: #000;
     }
     .item-box {
       background: var(--surface-2); border: 1px solid var(--border);
@@ -185,12 +185,12 @@
         <div class="grid-2">
           <div class="card">
             <h2>Add Story From Gallery or Link (24h)</h2>
-            <p class="muted">Pick a small gallery file (under ~1.8 MB) OR paste a direct video/image/YouTube link to play right inside VibeGram.</p>
+            <p class="muted">Pick a small gallery file (under ~1.8 MB) OR paste a direct video (.mp4/.webm), image, or YouTube link.</p>
             <form id="storyForm">
               <label for="storyFile">Gallery File (Optional if Link Provided, under ~1.8 MB)</label>
               <input id="storyFile" type="file" accept="image/*,video/*" />
 
-              <label for="storyUrl">Direct Video / Image / YouTube Link</label>
+              <label for="storyUrl">Direct Video (.mp4 / .webm) / Image / YouTube Link</label>
               <input id="storyUrl" type="url" placeholder="https://.../video.mp4 or https://youtu.be/..." />
 
               <label for="storyCaption">Caption (Optional)</label>
@@ -393,7 +393,7 @@
       return new Promise((resolve, reject) => {
         if (!file) return resolve("");
         if (file.size > 1800000) {
-          return reject(new Error("Please choose a smaller gallery file (under ~1.8 MB) or paste a direct video/YouTube link instead."));
+          return reject(new Error("Please choose a smaller gallery file (under ~1.8 MB) or paste a direct video (.mp4/.webm) or YouTube link instead."));
         }
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result || ""));
@@ -416,15 +416,38 @@
       return "";
     }
 
+    function isDirectVideo(source, mimeType) {
+      return (
+        source.startsWith("data:video/") ||
+        (mimeType && mimeType.startsWith("video/")) ||
+        /\.(mp4|webm|mov|ogg|m4v)(\?.*)?$/i.test(source)
+      );
+    }
+
+    function isDirectImage(source, mimeType) {
+      return (
+        source.startsWith("data:image/") ||
+        (mimeType && mimeType.startsWith("image/")) ||
+        /\.(jpg|jpeg|png|webp|gif|avif)(\?.*)?$/i.test(source)
+      );
+    }
+
     function mediaHtml(mediaUrl, mimeType = "", externalUrl = "", compact = false) {
       const source = (externalUrl || mediaUrl || "").trim();
       if (!source) return "";
 
-      if (source.startsWith("data:video/") || mimeType.startsWith("video/") || /\.(mp4|webm|mov|ogg)(\?.*)?$/i.test(source)) {
-        return `<video src="${esc(source)}" controls playsinline preload="metadata"></video>`;
+      if (isDirectVideo(source, mimeType)) {
+        const fallbackId = `vid_err_${Math.random().toString(36).slice(2, 9)}`;
+        return `
+          <video src="${esc(source)}" controls playsinline preload="metadata" onerror="document.getElementById('${fallbackId}')?.classList.remove('hidden')"></video>
+          <div id="${fallbackId}" class="err hidden" style="margin-top:6px;">
+            Video could not decode in this browser. Try an .mp4 (H.264) file or a direct .mp4 / YouTube link.
+            ${!source.startsWith("data:") ? `<div><a href="${esc(source)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);">Open link</a></div>` : ""}
+          </div>
+        `;
       }
 
-      if (source.startsWith("data:image/") || mimeType.startsWith("image/") || /\.(jpg|jpeg|png|webp|gif)(\?.*)?$/i.test(source)) {
+      if (isDirectImage(source, mimeType)) {
         return `<img src="${esc(source)}" alt="Media" />`;
       }
 
@@ -436,10 +459,12 @@
         return `<div style="margin-top:8px;position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:10px;background:#000;"><iframe src="https://www.youtube.com/embed/${esc(ytId)}" style="position:absolute;top:0;left:0;width:100%;height:100%;border:0;" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>`;
       }
 
-      if (compact) {
-        return `<div class="muted" style="margin-top:6px;">Video Link (tap to play)</div>`;
-      }
-      return `<video src="${esc(source)}" controls playsinline preload="metadata"></video>`;
+      return `
+        <div class="item-box" style="margin-top: 8px;">
+          <div class="muted" style="margin-bottom: 6px;">External Link (not a direct .mp4/.webm video stream)</div>
+          <a href="${esc(source)}" target="_blank" rel="noopener noreferrer" style="color: var(--accent); word-break: break-all;">Open Link</a>
+        </div>
+      `;
     }
 
     window.openTab = function (tabId) {
