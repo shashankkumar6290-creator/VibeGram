@@ -142,7 +142,7 @@
         <div class="card">
           <div class="row" style="justify-content: space-between; margin-bottom: 8px;">
             <h2>Stories (Auto-Removed After 24 Hours)</h2>
-            <button class="small purple" type="button" onclick="openTab('createTab')">+ Add Story From Gallery</button>
+            <button class="small purple" type="button" onclick="openTab('createTab')">+ Add Story From Gallery or Link</button>
           </div>
           <div id="storiesBar" class="stories-row"></div>
           <div id="storyViewer" class="item-box hidden" style="margin-top: 12px;"></div>
@@ -176,15 +176,18 @@
         </div>
       </section>
 
-      <!-- TAB 3: UPLOAD STORY (GALLERY), REEL, POST, OR 24H NOTE -->
+      <!-- TAB 3: UPLOAD STORY (GALLERY OR LINK), REEL, POST, OR 24H NOTE -->
       <section id="createTab" class="tab-panel hidden">
         <div class="grid-2">
           <div class="card">
-            <h2>Add Story From Gallery (24h)</h2>
-            <p class="muted">Pick any photo or video from your gallery. Visible for 24 hours.</p>
+            <h2>Add Story From Gallery or Link (24h)</h2>
+            <p class="muted">Pick a small gallery file (under ~1.8 MB) OR paste a photo/video/YouTube/IG/TikTok/Snapchat link.</p>
             <form id="storyForm">
-              <label for="storyFile">Select Photo or Video From Gallery</label>
-              <input id="storyFile" type="file" accept="image/*,video/*" required />
+              <label for="storyFile">Gallery File (Optional if Link Provided, under ~1.8 MB)</label>
+              <input id="storyFile" type="file" accept="image/*,video/*" />
+
+              <label for="storyUrl">Photo / Video / YouTube / IG / TikTok / Snapchat Link</label>
+              <input id="storyUrl" type="url" placeholder="https://..." />
 
               <label for="storyCaption">Caption (Optional)</label>
               <input id="storyCaption" type="text" placeholder="Say something about this moment..." maxlength="100" />
@@ -213,10 +216,13 @@
 
         <div class="grid-2">
           <div class="card">
-            <h2>Upload a Post</h2>
+            <h2>Upload a Post (Gallery or Link)</h2>
             <form id="postForm">
-              <label for="postFile">Select Photo or Video From Gallery (Optional)</label>
+              <label for="postFile">Gallery File (Optional, under ~1.8 MB)</label>
               <input id="postFile" type="file" accept="image/*,video/*" />
+
+              <label for="postUrl">Photo / Video / YouTube / IG / TikTok / Snapchat Link (Optional)</label>
+              <input id="postUrl" type="url" placeholder="https://..." />
 
               <label for="postCaption">Post Caption</label>
               <textarea id="postCaption" rows="3" placeholder="Write your post..." maxlength="400" required></textarea>
@@ -229,10 +235,13 @@
           </div>
 
           <div class="card">
-            <h2>Upload a Reel</h2>
+            <h2>Upload a Reel (Gallery Video or Link)</h2>
             <form id="reelForm">
-              <label for="reelFile">Select Video From Gallery</label>
-              <input id="reelFile" type="file" accept="video/*" required />
+              <label for="reelFile">Gallery Video (Optional if Link Provided, under ~1.8 MB)</label>
+              <input id="reelFile" type="file" accept="video/*" />
+
+              <label for="reelUrl">Video / YouTube / IG Reel / TikTok / Snapchat Link</label>
+              <input id="reelUrl" type="url" placeholder="https://..." />
 
               <label for="reelCaption">Reel Caption</label>
               <input id="reelCaption" type="text" placeholder="Describe your reel..." maxlength="140" required />
@@ -380,7 +389,7 @@
       return new Promise((resolve, reject) => {
         if (!file) return resolve("");
         if (file.size > 1800000) {
-          return reject(new Error("Please choose a smaller gallery file (under ~1.8 MB) for fast Firestore sync."));
+          return reject(new Error("Please choose a smaller gallery file (under ~1.8 MB) or paste a link instead."));
         }
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result || ""));
@@ -389,12 +398,55 @@
       });
     }
 
-    function mediaHtml(dataUrl, mimeType = "") {
-      if (!dataUrl) return "";
-      if (mimeType.startsWith("video/") || dataUrl.startsWith("data:video/")) {
-        return `<video src="${dataUrl}" controls playsinline></video>`;
+    function extractYouTubeId(rawUrl) {
+      try {
+        const u = new URL(rawUrl);
+        if (u.hostname.includes("youtu.be")) return u.pathname.replace("/", "").trim();
+        if (u.hostname.includes("youtube.com")) {
+          if (u.searchParams.get("v")) return u.searchParams.get("v");
+          const parts = u.pathname.split("/").filter(Boolean);
+          const idx = parts.findIndex((p) => p === "shorts" || p === "embed" || p === "v");
+          if (idx !== -1 && parts[idx + 1]) return parts[idx + 1];
+        }
+      } catch {}
+      return "";
+    }
+
+    function detectSocialPlatform(rawUrl) {
+      try {
+        const host = new URL(rawUrl).hostname.toLowerCase();
+        if (host.includes("instagram.com")) return "Instagram";
+        if (host.includes("tiktok.com")) return "TikTok";
+        if (host.includes("snapchat.com")) return "Snapchat";
+        if (host.includes("youtube.com") || host.includes("youtu.be")) return "YouTube";
+      } catch {}
+      return "Link";
+    }
+
+    function mediaHtml(mediaUrl, mimeType = "", externalUrl = "") {
+      const source = (externalUrl || mediaUrl || "").trim();
+      if (!source) return "";
+
+      if (source.startsWith("data:video/") || mimeType.startsWith("video/") || /\.(mp4|webm|mov)(\?.*)?$/i.test(source)) {
+        return `<video src="${esc(source)}" controls playsinline></video>`;
       }
-      return `<img src="${dataUrl}" alt="Gallery media" />`;
+
+      if (source.startsWith("data:image/") || mimeType.startsWith("image/") || /\.(jpg|jpeg|png|webp|gif)(\?.*)?$/i.test(source)) {
+        return `<img src="${esc(source)}" alt="Media" />`;
+      }
+
+      const ytId = extractYouTubeId(source);
+      if (ytId) {
+        return `<div style="margin-top:8px;position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:10px;"><iframe src="https://www.youtube.com/embed/${esc(ytId)}" style="position:absolute;top:0;left:0;width:100%;height:100%;border:0;" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>`;
+      }
+
+      const platform = detectSocialPlatform(source);
+      return `
+        <div class="item-box" style="margin-top: 8px;">
+          <div class="muted" style="margin-bottom: 6px;">${esc(platform)} Link Attached</div>
+          <a href="${esc(source)}" target="_blank" rel="noopener noreferrer" style="color: var(--accent); word-break: break-all;">Open ${esc(platform)} Link</a>
+        </div>
+      `;
     }
 
     window.openTab = function (tabId) {
@@ -618,24 +670,29 @@
       }
     });
 
-    // STORY UPLOAD FROM GALLERY (24h)
+    // STORY FROM GALLERY OR LINK (24h)
     document.getElementById("storyForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       if (isCurrentUserSuspended()) return;
       const statusEl = document.getElementById("storyStatus");
       statusEl.className = "err";
       const file = document.getElementById("storyFile").files[0];
+      const externalUrl = document.getElementById("storyUrl").value.trim();
       const caption = document.getElementById("storyCaption").value.trim();
-      if (!file || !me) return;
+      if ((!file && !externalUrl) || !me) {
+        statusEl.textContent = "Choose a gallery file (under ~1.8 MB) or paste a link.";
+        return;
+      }
 
       try {
-        const mediaUrl = await fileToDataUrl(file);
+        const mediaUrl = file ? await fileToDataUrl(file) : "";
         const id = `story_${Date.now()}_${me.userId}`;
         await saveDoc("vgStories", id, {
           userId: me.userId,
           userName: me.name,
           mediaUrl,
-          mimeType: file.type,
+          externalUrl,
+          mimeType: file ? file.type : "",
           caption,
           createdAt: Date.now()
         });
@@ -668,13 +725,14 @@
       openTab("feedTab");
     });
 
-    // POST UPLOAD
+    // POST FROM GALLERY OR LINK
     document.getElementById("postForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       if (isCurrentUserSuspended()) return;
       const statusEl = document.getElementById("postStatus");
       statusEl.className = "err";
       const file = document.getElementById("postFile").files[0];
+      const externalUrl = document.getElementById("postUrl").value.trim();
       const caption = document.getElementById("postCaption").value.trim();
       if (!caption || !me) return;
 
@@ -685,6 +743,7 @@
           userId: me.userId,
           userName: me.name,
           mediaUrl,
+          externalUrl,
           mimeType: file ? file.type : "",
           caption,
           createdAt: Date.now()
@@ -698,24 +757,29 @@
       }
     });
 
-    // REEL UPLOAD
+    // REEL FROM GALLERY OR LINK
     document.getElementById("reelForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       if (isCurrentUserSuspended()) return;
       const statusEl = document.getElementById("reelStatus");
       statusEl.className = "err";
       const file = document.getElementById("reelFile").files[0];
+      const externalUrl = document.getElementById("reelUrl").value.trim();
       const caption = document.getElementById("reelCaption").value.trim();
-      if (!file || !caption || !me) return;
+      if ((!file && !externalUrl) || !caption || !me) {
+        statusEl.textContent = "Choose a gallery video (under ~1.8 MB) or paste a video/social link.";
+        return;
+      }
 
       try {
-        const mediaUrl = await fileToDataUrl(file);
+        const mediaUrl = file ? await fileToDataUrl(file) : "";
         const id = `reel_${Date.now()}_${me.userId}`;
         await saveDoc("vgReels", id, {
           userId: me.userId,
           userName: me.name,
           mediaUrl,
-          mimeType: file.type,
+          externalUrl,
+          mimeType: file ? file.type : "",
           caption,
           createdAt: Date.now()
         });
@@ -743,7 +807,7 @@
             <div class="story-pill" data-sid="${esc(s.id)}">
               <strong>${esc(s.userName)}</strong>
               <div class="muted">@${esc(s.userId)} · ${hrsLeft}h left</div>
-              ${mediaHtml(s.mediaUrl, s.mimeType)}
+              ${mediaHtml(s.mediaUrl, s.mimeType, s.externalUrl)}
             </div>
           `;
         })
@@ -760,7 +824,7 @@
               <button class="small secondary" id="closeStoryBtn" type="button">Close</button>
             </div>
             ${story.caption ? `<p style="margin-bottom: 8px;">${esc(story.caption)}</p>` : ""}
-            <div class="media-box">${mediaHtml(story.mediaUrl, story.mimeType)}</div>
+            <div class="media-box">${mediaHtml(story.mediaUrl, story.mimeType, story.externalUrl)}</div>
           `;
           document.getElementById("closeStoryBtn").addEventListener("click", () => viewer.classList.add("hidden"));
         });
@@ -794,7 +858,7 @@
           <div class="item-box">
             <strong>${esc(p.userName)}</strong> <span class="muted">@${esc(p.userId)}</span>
             <p style="margin-top: 6px;">${esc(p.caption)}</p>
-            <div class="media-box">${mediaHtml(p.mediaUrl, p.mimeType)}</div>
+            <div class="media-box">${mediaHtml(p.mediaUrl, p.mimeType, p.externalUrl)}</div>
           </div>
         `)
         .join("");
@@ -812,7 +876,7 @@
           <div class="item-box">
             <strong>${esc(r.userName)}</strong> <span class="muted">@${esc(r.userId)}</span>
             <p style="margin-top: 6px;">${esc(r.caption)}</p>
-            <div class="media-box">${mediaHtml(r.mediaUrl, r.mimeType)}</div>
+            <div class="media-box">${mediaHtml(r.mediaUrl, r.mimeType, r.externalUrl)}</div>
           </div>
         `)
         .join("");
