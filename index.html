@@ -3,281 +3,291 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>IRL Pulse — Real-Life Check-Ins & Nearby Meetups</title>
+  <title>VibeGram Social — Stories, Reels, Posts, Notes & Chat</title>
   <style>
     :root {
-      --bg: #0b0f17;
-      --surface: #121826;
-      --surface-2: #192234;
-      --border: #263248;
-      --text: #f1f5f9;
+      --bg: #090d16;
+      --surface: #111827;
+      --surface-2: #182235;
+      --border: #26334d;
+      --text: #f8fafc;
       --muted: #94a3b8;
       --accent: #38bdf8;
-      --accent-2: #22c55e;
+      --accent-2: #a855f7;
+      --ok: #22c55e;
       --danger: #ef4444;
-      --warn: #f59e0b;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
-      line-height: 1.5;
+      line-height: 1.45;
       min-height: 100vh;
     }
-    .container {
-      max-width: 1040px;
-      margin: 0 auto;
-      padding: 20px 16px 48px;
-    }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 16px 14px 56px; }
     header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding-bottom: 16px;
-      border-bottom: 1px solid var(--border);
-      margin-bottom: 20px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--border); margin-bottom: 16px;
     }
-    .brand { display: flex; align-items: center; gap: 10px; }
-    .dot {
-      width: 12px;
-      height: 12px;
-      border-radius: 50%;
-      background: var(--accent-2);
-      box-shadow: 0 0 12px var(--accent-2);
-    }
-    h1 { font-size: 1.35rem; font-weight: 700; }
+    h1 { font-size: 1.3rem; font-weight: 700; }
     h2 { font-size: 1.05rem; font-weight: 600; margin-bottom: 10px; }
-    .muted { color: var(--muted); font-size: 0.9rem; }
+    h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 8px; }
+    .muted { color: var(--muted); font-size: 0.86rem; }
     .badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 0.78rem;
-      padding: 4px 10px;
-      border-radius: 999px;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      color: var(--text);
+      display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
+      border-radius: 999px; font-size: 0.78rem; background: var(--surface-2); border: 1px solid var(--border);
     }
-    .badge.warn { border-color: rgba(245, 158, 11, 0.45); color: #fcd34d; }
     .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 18px;
-      margin-bottom: 16px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px; margin-bottom: 14px;
     }
-    .auth-box { max-width: 440px; margin: 36px auto; }
-    label {
-      display: block;
-      font-size: 0.85rem;
-      color: var(--muted);
-      margin-bottom: 6px;
-      margin-top: 12px;
+    .auth-card { max-width: 430px; margin: 32px auto; }
+    label { display: block; font-size: 0.84rem; color: var(--muted); margin-top: 10px; margin-bottom: 5px; }
+    input, textarea, select {
+      width: 100%; background: var(--surface-2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px; padding: 9px 12px; font-size: 0.92rem; outline: none;
     }
-    input, select, textarea {
-      width: 100%;
-      background: var(--surface-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 12px;
-      font-size: 0.95rem;
-      outline: none;
-    }
-    input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+    input:focus, textarea:focus, select:focus { border-color: var(--accent); }
     button {
-      cursor: pointer;
-      border: 1px solid transparent;
-      border-radius: 10px;
-      padding: 9px 14px;
-      font-size: 0.9rem;
-      font-weight: 600;
-      background: var(--accent);
-      color: #06131f;
+      cursor: pointer; border: 1px solid transparent; border-radius: 10px;
+      padding: 8px 13px; font-size: 0.88rem; font-weight: 600;
+      background: var(--accent); color: #05101c;
     }
     button:hover { opacity: 0.92; }
-    button.secondary {
-      background: var(--surface-2);
-      color: var(--text);
-      border-color: var(--border);
+    button.secondary { background: var(--surface-2); color: var(--text); border-color: var(--border); }
+    button.purple { background: var(--accent-2); color: #fff; }
+    button.small { padding: 5px 10px; font-size: 0.78rem; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .tab-btn.active { background: var(--accent); color: #05101c; border-color: var(--accent); }
+    .grid-2 { display: grid; grid-template-columns: 1.25fr 0.75fr; gap: 14px; }
+    @media (max-width: 840px) { .grid-2 { grid-template-columns: 1fr; } }
+    .stories-row {
+      display: flex; gap: 12px; overflow-x: auto; padding-bottom: 6px;
     }
-    button.danger {
-      background: rgba(239, 68, 68, 0.14);
-      color: #fca5a5;
-      border-color: rgba(239, 68, 68, 0.35);
+    .story-pill {
+      min-width: 112px; max-width: 130px; background: var(--surface-2);
+      border: 2px solid var(--accent-2); border-radius: 12px; padding: 8px; cursor: pointer;
     }
-    button.small { padding: 5px 10px; font-size: 0.8rem; }
-    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-    .grid {
-      display: grid;
-      grid-template-columns: 1.15fr 0.85fr;
-      gap: 16px;
+    .story-pill img, .story-pill video, .media-box img, .media-box video {
+      width: 100%; max-height: 280px; object-fit: cover; border-radius: 10px; display: block; margin-top: 6px;
     }
-    @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
-    .feed-item {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px;
-      margin-bottom: 10px;
+    .item-box {
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px; margin-bottom: 10px;
     }
-    .feed-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 10px;
-      margin-bottom: 6px;
+    .chat-box {
+      height: 260px; overflow-y: auto; background: var(--surface-2);
+      border: 1px solid var(--border); border-radius: 12px; padding: 10px; margin-bottom: 10px;
     }
-    .msg-list {
-      max-height: 260px;
-      overflow-y: auto;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px;
-      margin-bottom: 10px;
+    .bubble {
+      padding: 8px 10px; border-radius: 10px; margin-bottom: 8px;
+      background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(148, 163, 184, 0.15);
     }
-    .msg {
-      padding: 8px 10px;
-      border-radius: 8px;
-      background: rgba(15, 23, 42, 0.75);
-      border: 1px solid rgba(148, 163, 184, 0.14);
-      margin-bottom: 8px;
-      font-size: 0.9rem;
-    }
-    .status-msg {
-      margin-top: 12px;
-      font-size: 0.88rem;
-      color: #fca5a5;
-      min-height: 20px;
-    }
-    .status-msg.ok { color: #86efac; }
+    .bubble.mine { border-color: rgba(56, 189, 248, 0.45); }
+    .err { color: #fca5a5; font-size: 0.86rem; margin-top: 8px; }
+    .ok { color: #86efac; font-size: 0.86rem; margin-top: 8px; }
     .hidden { display: none !important; }
   </style>
 </head>
 <body>
-  <div class="container">
+  <div class="wrap">
     <header>
-      <div class="brand">
-        <span class="dot"></span>
-        <div>
-          <h1>IRL Pulse</h1>
-          <div class="muted">Real-time real-life check-ins &amp; local meetups</div>
-        </div>
+      <div>
+        <h1>VibeGram</h1>
+        <div class="muted">Stories (24h) · Notes (24h) · Posts · Reels · Follow · Real-User Chat</div>
       </div>
-      <div class="row" id="headerActions">
-        <span class="badge" id="dbModeBadge">Firestore Ready · vibegram-6985f</span>
-        <span class="badge hidden" id="userBadge"></span>
-        <button class="secondary small hidden" id="logoutBtn" type="button">Switch Account</button>
+      <div class="row">
+        <span class="badge" id="syncBadge">Firestore · vibegram-6985f</span>
+        <span class="badge hidden" id="meBadge"></span>
+        <button class="secondary small hidden" id="switchAccountBtn" type="button">Switch Account</button>
       </div>
     </header>
 
-    <!-- STEP 1: ACCOUNT CREATION / SIGN-IN -->
-    <section id="authSection" class="card auth-box">
-      <h2>Create or Open Your Account</h2>
-      <p class="muted">Create your account first to post live check-ins, see nearby people, and join meetups.</p>
-
+    <!-- STEP 1: MANDATORY ACCOUNT CREATION / SIGN-IN -->
+    <section id="authView" class="card auth-card">
+      <h2>Create or Sign In to Account</h2>
+      <p class="muted">Create your account first so other real users can find you, follow you, view your content, and chat with you.</p>
       <form id="authForm">
-        <label for="nameInput">Display Name</label>
-        <input id="nameInput" type="text" placeholder="e.g., Bea" maxlength="40" required />
+        <label for="accName">Display Name</label>
+        <input id="accName" type="text" placeholder="e.g., Riya Verma" maxlength="40" required />
 
-        <label for="userIdInput">User ID (3+ letters, numbers, or _)</label>
-        <input id="userIdInput" type="text" placeholder="e.g., beaurinex" maxlength="24" required />
+        <label for="accId">User ID (3+ letters, numbers, or _)</label>
+        <input id="accId" type="text" placeholder="e.g., riya_v" maxlength="24" required />
 
-        <label for="pinInput">PIN (4–6 digits)</label>
-        <input id="pinInput" type="password" inputmode="numeric" pattern="\d{4,6}" placeholder="4 to 6 digits" maxlength="6" required />
+        <label for="accPin">PIN (4–6 digits)</label>
+        <input id="accPin" type="password" inputmode="numeric" pattern="\d{4,6}" placeholder="4–6 digits" maxlength="6" required />
 
-        <div class="row" style="margin-top: 16px;">
-          <button type="submit" style="flex: 1;">Enter IRL Pulse</button>
+        <div style="margin-top: 14px;">
+          <button type="submit" style="width: 100%;">Continue to VibeGram</button>
         </div>
       </form>
-
-      <div id="authStatus" class="status-msg"></div>
+      <div id="authMsg" class="err"></div>
     </section>
 
-    <!-- STEP 2: MAIN REAL-LIFE CHECK-IN & MEETUP APP -->
-    <main id="appSection" class="hidden">
-      <div class="grid">
-        <div>
-          <section class="card">
-            <h2>Post Your Live Check-In</h2>
-            <p class="muted">Share what you are doing right now and your general area/zone so nearby people can connect in real life.</p>
+    <!-- STEP 2: MAIN SOCIAL APP -->
+    <main id="appView" class="hidden">
+      <div class="tabs">
+        <button class="tab-btn active secondary" data-tab="feedTab" type="button">Feed & Stories</button>
+        <button class="tab-btn secondary" data-tab="reelsTab" type="button">Reels (<span id="reelsTabCount">0</span>)</button>
+        <button class="tab-btn secondary" data-tab="createTab" type="button">Upload / Create</button>
+        <button class="tab-btn secondary" data-tab="peopleTab" type="button">Search & Follow</button>
+        <button class="tab-btn secondary" data-tab="chatTab" type="button">Chat</button>
+      </div>
 
-            <form id="checkInForm">
-              <label for="activityInput">What are you up to right now?</label>
-              <input id="activityInput" type="text" placeholder="e.g., Grabbing coffee, outdoor run, chess at park" maxlength="80" required />
-
-              <label for="zoneInput">Area / Neighborhood / Landmark</label>
-              <input id="zoneInput" type="text" placeholder="e.g., Central Park Gate 2, Main Street Cafe" maxlength="60" required />
-
-              <label for="windowSelect">Active Window</label>
-              <select id="windowSelect">
-                <option value="30m">Next 30 minutes</option>
-                <option value="1h" selected>Next 1 hour</option>
-                <option value="2h">Next 2 hours</option>
-              </select>
-
-              <div class="row" style="margin-top: 14px;">
-                <button type="submit">Go Live Nearby</button>
-                <button type="button" class="secondary" id="goOfflineBtn">Set Offline</button>
-              </div>
-            </form>
-            <div id="checkInStatus" class="status-msg ok"></div>
-          </section>
-
-          <section class="card">
-            <div class="feed-top">
-              <div>
-                <h2>Active Nearby Right Now</h2>
-                <div class="muted">Live updates from people currently out and open to connecting</div>
-              </div>
-              <span class="badge" id="activeCountBadge">0 active</span>
-            </div>
-
-            <div class="row" style="margin: 12px 0;">
-              <input id="searchInput" type="text" placeholder="Filter by activity, zone, or name…" style="flex: 1;" />
-              <button type="button" class="secondary small" id="unblockAllBtn">Clear Blocked (<span id="blockedCount">0</span>)</button>
-            </div>
-
-            <div id="nearbyFeed"></div>
-          </section>
+      <!-- TAB 1: FEED, 24H STORIES, 24H NOTES, POSTS -->
+      <section id="feedTab" class="tab-panel">
+        <div class="card">
+          <div class="row" style="justify-content: space-between; margin-bottom: 8px;">
+            <h2>Stories (Auto-Removed After 24 Hours)</h2>
+            <button class="small purple" type="button" onclick="openTab('createTab')">+ Add Story From Gallery</button>
+          </div>
+          <div id="storiesBar" class="stories-row"></div>
+          <div id="storyViewer" class="item-box hidden" style="margin-top: 12px;"></div>
         </div>
 
-        <div>
-          <section class="card">
-            <h2>Nearby Meetup Lounge</h2>
-            <p class="muted">Coordinate a quick meetup spot or send a live ping to people currently active.</p>
+        <div class="grid-2">
+          <div>
+            <div class="card">
+              <h2>Posts</h2>
+              <div id="postsList"></div>
+            </div>
+          </div>
+          <div>
+            <div class="card">
+              <h2>24-Hour Notes</h2>
+              <p class="muted" style="margin-bottom: 10px;">Notes from you and other users disappear automatically after 24 hours.</p>
+              <div id="notesList"></div>
+            </div>
+          </div>
+        </div>
+      </section>
 
-            <div class="msg-list" id="loungeMessages"></div>
+      <!-- TAB 2: REELS -->
+      <section id="reelsTab" class="tab-panel hidden">
+        <div class="card">
+          <div class="row" style="justify-content: space-between; margin-bottom: 10px;">
+            <h2>Reels</h2>
+            <button class="small purple" type="button" onclick="openTab('createTab')">+ Upload Reel</button>
+          </div>
+          <div id="reelsList"></div>
+        </div>
+      </section>
 
-            <form id="loungeForm" class="row">
-              <input id="loungeInput" type="text" placeholder="Suggest a spot or time…" maxlength="180" style="flex: 1;" required />
-              <button type="submit">Send</button>
-            </form>
-          </section>
+      <!-- TAB 3: UPLOAD STORY (GALLERY), REEL, POST, OR 24H NOTE -->
+      <section id="createTab" class="tab-panel hidden">
+        <div class="grid-2">
+          <div class="card">
+            <h2>Add Story From Gallery (24h)</h2>
+            <p class="muted">Pick any photo or video from your gallery. Visible for 24 hours.</p>
+            <form id="storyForm">
+              <label for="storyFile">Select Photo or Video From Gallery</label>
+              <input id="storyFile" type="file" accept="image/*,video/*" required />
 
-          <section class="card">
-            <h2>Safety &amp; Report</h2>
-            <p class="muted">Block users locally to hide their check-ins and messages, or submit a report.</p>
-            <form id="reportForm">
-              <label for="reportTargetId">Target User ID to Report</label>
-              <input id="reportTargetId" type="text" placeholder="e.g., user_id_here" required />
-
-              <label for="reportReason">Reason</label>
-              <input id="reportReason" type="text" placeholder="Spam, unsafe behavior, impersonation…" required />
+              <label for="storyCaption">Caption (Optional)</label>
+              <input id="storyCaption" type="text" placeholder="Say something about this moment..." maxlength="100" />
 
               <div style="margin-top: 12px;">
-                <button type="submit" class="danger">Submit Report</button>
+                <button type="submit">Post 24h Story</button>
               </div>
             </form>
-            <div id="reportStatus" class="status-msg"></div>
-          </section>
+            <div id="storyStatus"></div>
+          </div>
+
+          <div class="card">
+            <h2>Post a 24-Hour Note</h2>
+            <p class="muted">Share a quick thought or status. Removed automatically after 24 hours.</p>
+            <form id="noteForm">
+              <label for="noteText">Your Note</label>
+              <input id="noteText" type="text" placeholder="e.g., Grabbing cold coffee near campus..." maxlength="120" required />
+
+              <div style="margin-top: 12px;">
+                <button type="submit" class="secondary">Share 24h Note</button>
+              </div>
+            </form>
+            <div id="noteStatus"></div>
+          </div>
         </div>
-      </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h2>Upload a Post</h2>
+            <form id="postForm">
+              <label for="postFile">Select Photo or Video From Gallery (Optional)</label>
+              <input id="postFile" type="file" accept="image/*,video/*" />
+
+              <label for="postCaption">Post Caption</label>
+              <textarea id="postCaption" rows="3" placeholder="Write your post..." maxlength="400" required></textarea>
+
+              <div style="margin-top: 12px;">
+                <button type="submit">Publish Post</button>
+              </div>
+            </form>
+            <div id="postStatus"></div>
+          </div>
+
+          <div class="card">
+            <h2>Upload a Reel</h2>
+            <form id="reelForm">
+              <label for="reelFile">Select Video From Gallery</label>
+              <input id="reelFile" type="file" accept="video/*" required />
+
+              <label for="reelCaption">Reel Caption</label>
+              <input id="reelCaption" type="text" placeholder="Describe your reel..." maxlength="140" required />
+
+              <div style="margin-top: 12px;">
+                <button type="submit" class="purple">Publish Reel</button>
+              </div>
+            </form>
+            <div id="reelStatus"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: SEARCH ACCOUNTS, FOLLOW, SEE FOLLOWERS -->
+      <section id="peopleTab" class="tab-panel hidden">
+        <div class="grid-2">
+          <div class="card">
+            <h2>Search Accounts & Follow</h2>
+            <p class="muted">Find real registered accounts and follow or message them.</p>
+            <input id="userSearchInput" type="text" placeholder="Search by name or @userid..." style="margin-top: 10px;" />
+            <div id="searchResults" style="margin-top: 12px;"></div>
+          </div>
+
+          <div class="card">
+            <h2>Followers & Following</h2>
+            <div class="row" style="margin-bottom: 12px;">
+              <span class="badge">Followers: <strong id="followersCount">0</strong></span>
+              <span class="badge">Following: <strong id="followingCount">0</strong></span>
+            </div>
+            <h3>Who Followed You</h3>
+            <div id="followersList" style="margin-bottom: 14px;"></div>
+            <h3>Accounts You Follow</h3>
+            <div id="followingList"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: REAL-USER CHAT -->
+      <section id="chatTab" class="tab-panel hidden">
+        <div class="grid-2">
+          <div class="card">
+            <h2>Real Users</h2>
+            <p class="muted" style="margin-bottom: 10px;">Select a real registered user to chat with.</p>
+            <div id="chatUserList"></div>
+          </div>
+
+          <div class="card">
+            <h2 id="chatHeader">Select a User to Chat</h2>
+            <div id="chatMessages" class="chat-box"></div>
+            <form id="chatForm" class="row">
+              <input id="chatInput" type="text" placeholder="Type a message..." maxlength="300" style="flex: 1;" required />
+              <button type="submit">Send</button>
+            </form>
+          </div>
+        </div>
+      </section>
     </main>
   </div>
 
@@ -289,9 +299,9 @@
       getDoc,
       setDoc,
       addDoc,
+      deleteDoc,
       collection,
-      onSnapshot,
-      serverTimestamp
+      onSnapshot
     } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
     const firebaseConfig = {
@@ -306,48 +316,29 @@
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
 
-    function withTimeout(promise, ms = 3000) {
-      return Promise.race([
-        promise,
-        new Promise((_, reject) =>
-          setTimeout(() => reject(new Error("Firestore request timed out")), ms)
-        )
-      ]);
-    }
+    const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
+    const SESSION_KEY = "vg_social_session_v1";
 
-    const SESSION_KEY = "irl_pulse_session_v1";
-    const BLOCK_KEY = "irl_pulse_blocked_v1";
+    let me = null;
+    let allUsers = [];
+    let allStories = [];
+    let allNotes = [];
+    let allPosts = [];
+    let allReels = [];
+    let allFollows = [];
+    let allChats = [];
+    let activeChatPartner = null;
 
-    let currentAccount = null;
-    let latestCheckIns = [];
-    let latestMessages = [];
-    let blockedUsers = new Set(JSON.parse(localStorage.getItem(BLOCK_KEY) || "[]"));
-
-    const authSection = document.getElementById("authSection");
-    const appSection = document.getElementById("appSection");
+    const authView = document.getElementById("authView");
+    const appView = document.getElementById("appView");
     const authForm = document.getElementById("authForm");
-    const authStatus = document.getElementById("authStatus");
-    const dbModeBadge = document.getElementById("dbModeBadge");
-    const userBadge = document.getElementById("userBadge");
-    const logoutBtn = document.getElementById("logoutBtn");
-    const checkInForm = document.getElementById("checkInForm");
-    const goOfflineBtn = document.getElementById("goOfflineBtn");
-    const checkInStatus = document.getElementById("checkInStatus");
-    const nearbyFeed = document.getElementById("nearbyFeed");
-    const activeCountBadge = document.getElementById("activeCountBadge");
-    const searchInput = document.getElementById("searchInput");
-    const unblockAllBtn = document.getElementById("unblockAllBtn");
-    const blockedCountEl = document.getElementById("blockedCount");
-    const loungeMessages = document.getElementById("loungeMessages");
-    const loungeForm = document.getElementById("loungeForm");
-    const loungeInput = document.getElementById("loungeInput");
-    const reportForm = document.getElementById("reportForm");
-    const reportTargetId = document.getElementById("reportTargetId");
-    const reportReason = document.getElementById("reportReason");
-    const reportStatus = document.getElementById("reportStatus");
+    const authMsg = document.getElementById("authMsg");
+    const meBadge = document.getElementById("meBadge");
+    const switchAccountBtn = document.getElementById("switchAccountBtn");
+    const syncBadge = document.getElementById("syncBadge");
 
-    function escapeHtml(str) {
-      return String(str ?? "")
+    function esc(s) {
+      return String(s ?? "")
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
@@ -355,362 +346,570 @@
     }
 
     async function hashPin(pin) {
-      const data = new TextEncoder().encode(pin);
-      const digest = await crypto.subtle.digest("SHA-256", data);
-      return Array.from(new Uint8Array(digest))
-        .map((b) => b.toString(16).padStart(2, "0"))
-        .join("");
+      const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(pin));
+      return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
     }
 
-    function setDbMode(fallback) {
-      if (fallback) {
-        dbModeBadge.textContent = "Local Fallback Mode";
-        dbModeBadge.classList.add("warn");
-      } else {
-        dbModeBadge.textContent = "Connected: Cloud Firestore";
-        dbModeBadge.classList.remove("warn");
+    function fileToDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        if (!file) return resolve("");
+        if (file.size > 1800000) {
+          return reject(new Error("Please choose a smaller gallery file (under ~1.8 MB) for fast Firestore sync."));
+        }
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () => reject(new Error("Could not read file from gallery."));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function mediaHtml(dataUrl, mimeType = "") {
+      if (!dataUrl) return "";
+      if (mimeType.startsWith("video/") || dataUrl.startsWith("data:video/")) {
+        return `<video src="${dataUrl}" controls playsinline></video>`;
+      }
+      return `<img src="${dataUrl}" alt="Gallery media" />`;
+    }
+
+    window.openTab = function (tabId) {
+      document.querySelectorAll(".tab-panel").forEach((p) => p.classList.add("hidden"));
+      document.getElementById(tabId).classList.remove("hidden");
+      document.querySelectorAll(".tab-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.tab === tabId);
+      });
+    };
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => openTab(btn.dataset.tab));
+    });
+
+    function readLocalCollection(name) {
+      try {
+        return JSON.parse(localStorage.getItem(`vg_col_${name}`) || "[]");
+      } catch {
+        return [];
       }
     }
 
-    function saveBlocked() {
-      localStorage.setItem(BLOCK_KEY, JSON.stringify([...blockedUsers]));
-      blockedCountEl.textContent = String(blockedUsers.size);
-      renderFeed();
-      renderMessages();
+    function writeLocalCollection(name, items) {
+      try {
+        localStorage.setItem(`vg_col_${name}`, JSON.stringify(items));
+      } catch {}
     }
 
-    function blockUser(targetId) {
-      if (!targetId || targetId === currentAccount?.userId) return;
-      blockedUsers.add(targetId);
-      saveBlocked();
+    async function saveDoc(colName, id, data) {
+      try {
+        await setDoc(doc(db, colName, id), data);
+        syncBadge.textContent = "Synced · Firestore";
+      } catch {
+        syncBadge.textContent = "Local Cache Fallback";
+        const list = readLocalCollection(colName).filter((x) => x.id !== id);
+        list.push({ id, ...data });
+        writeLocalCollection(colName, list);
+      }
     }
 
-    function enterApp(account) {
-      currentAccount = account;
-      sessionStorage.setItem(SESSION_KEY, JSON.stringify(account));
-      authSection.classList.add("hidden");
-      appSection.classList.remove("hidden");
-      userBadge.textContent = `${account.name} (@${account.userId})`;
-      userBadge.classList.remove("hidden");
-      logoutBtn.classList.remove("hidden");
-      blockedCountEl.textContent = String(blockedUsers.size);
-      startRealtimeListeners();
+    async function removeDoc(colName, id) {
+      try {
+        await deleteDoc(doc(db, colName, id));
+      } catch {
+        const list = readLocalCollection(colName).filter((x) => x.id !== id);
+        writeLocalCollection(colName, list);
+      }
     }
 
-    function resetToAuth() {
-      currentAccount = null;
+    function bindCollection(colName, onData) {
+      onData(readLocalCollection(colName));
+      onSnapshot(
+        collection(db, colName),
+        (snap) => {
+          syncBadge.textContent = "Synced · Firestore";
+          const docs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          writeLocalCollection(colName, docs);
+          onData(docs);
+        },
+        () => {
+          syncBadge.textContent = "Local Cache Fallback";
+          onData(readLocalCollection(colName));
+        }
+      );
+    }
+
+    function startSession(user) {
+      me = user;
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(user));
+      meBadge.textContent = `${user.name} (@${user.userId})`;
+      meBadge.classList.remove("hidden");
+      switchAccountBtn.classList.remove("hidden");
+      authView.classList.add("hidden");
+      appView.classList.remove("hidden");
+
+      bindCollection("vgUsers", (docs) => {
+        allUsers = docs;
+        renderSearchAndFollow();
+        renderChatUsers();
+      });
+
+      bindCollection("vgStories", async (docs) => {
+        const now = Date.now();
+        const valid = [];
+        for (const s of docs) {
+          if (now - (s.createdAt || 0) >= TWENTY_FOUR_HOURS) {
+            removeDoc("vgStories", s.id);
+          } else {
+            valid.push(s);
+          }
+        }
+        allStories = valid.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        renderStories();
+      });
+
+      bindCollection("vgNotes", (docs) => {
+        const now = Date.now();
+        const valid = [];
+        for (const n of docs) {
+          if (now - (n.createdAt || 0) >= TWENTY_FOUR_HOURS) {
+            removeDoc("vgNotes", n.id);
+          } else {
+            valid.push(n);
+          }
+        }
+        allNotes = valid.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        renderNotes();
+      });
+
+      bindCollection("vgPosts", (docs) => {
+        allPosts = docs.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        renderPosts();
+      });
+
+      bindCollection("vgReels", (docs) => {
+        allReels = docs.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        renderReels();
+      });
+
+      bindCollection("vgFollows", (docs) => {
+        allFollows = docs;
+        renderSearchAndFollow();
+      });
+
+      bindCollection("vgChats", (docs) => {
+        allChats = docs.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+        renderChatMessages();
+      });
+    }
+
+    switchAccountBtn.addEventListener("click", () => {
       sessionStorage.removeItem(SESSION_KEY);
-      appSection.classList.add("hidden");
-      authSection.classList.remove("hidden");
-      userBadge.classList.add("hidden");
-      logoutBtn.classList.add("hidden");
+      me = null;
+      activeChatPartner = null;
+      appView.classList.add("hidden");
+      authView.classList.remove("hidden");
+      meBadge.classList.add("hidden");
+      switchAccountBtn.classList.add("hidden");
       authForm.reset();
-      authStatus.textContent = "";
-    }
-
-    logoutBtn.addEventListener("click", resetToAuth);
+      authMsg.textContent = "";
+    });
 
     authForm.addEventListener("submit", async (e) => {
       e.preventDefault();
-      authStatus.classList.remove("ok");
-      authStatus.textContent = "Opening account…";
+      authMsg.textContent = "";
+      const name = document.getElementById("accName").value.trim();
+      const userId = document.getElementById("accId").value.trim().toLowerCase().replace(/[^a-z0-9_]/g, "");
+      const pin = document.getElementById("accPin").value.trim();
 
-      const name = document.getElementById("nameInput").value.trim();
-      const rawId = document.getElementById("userIdInput").value.trim().toLowerCase();
-      const cleanId = rawId.replace(/[^a-z0-9_]/g, "");
-      const pin = document.getElementById("pinInput").value.trim();
-
-      if (!name || cleanId.length < 3 || !/^\d{4,6}$/.test(pin)) {
-        authStatus.textContent = "Please enter your name, a 3+ character User ID, and a 4–6 digit PIN.";
+      if (!name || userId.length < 3 || !/^\d{4,6}$/.test(pin)) {
+        authMsg.textContent = "Enter your name, a 3+ character User ID, and a 4–6 digit PIN.";
         return;
       }
 
       const pinHash = await hashPin(pin);
-      const localKey = `irl_local_user_${cleanId}`;
+      const localUsers = readLocalCollection("vgUsers");
+      const localMatch = localUsers.find((u) => u.userId === userId);
 
       try {
-        const userRef = doc(db, "irlUsers", cleanId);
-        const snap = await withTimeout(getDoc(userRef), 3000);
-
+        const snap = await getDoc(doc(db, "vgUsers", userId));
         if (snap.exists()) {
           const existing = snap.data();
           if (existing.pinHash !== pinHash) {
-            authStatus.textContent = "That User ID is already in use or the PIN did not match.";
+            authMsg.textContent = "User ID already exists and PIN does not match.";
             return;
           }
-          setDbMode(false);
-          enterApp({ userId: cleanId, name: existing.name });
+          startSession({ userId, name: existing.name });
           return;
         }
-
-        const profile = {
-          userId: cleanId,
-          name,
-          pinHash,
-          createdAt: serverTimestamp()
-        };
-        await withTimeout(setDoc(userRef, profile), 3000);
-        localStorage.setItem(localKey, JSON.stringify({ userId: cleanId, name, pinHash }));
-        setDbMode(false);
-        enterApp({ userId: cleanId, name });
-      } catch (err) {
-        setDbMode(true);
-        const existingLocal = JSON.parse(localStorage.getItem(localKey) || "null");
-        if (existingLocal) {
-          if (existingLocal.pinHash !== pinHash) {
-            authStatus.textContent = "Incorrect PIN for this User ID in local mode.";
+        const profile = { userId, name, pinHash, createdAt: Date.now() };
+        await setDoc(doc(db, "vgUsers", userId), profile);
+        startSession({ userId, name });
+      } catch {
+        if (localMatch) {
+          if (localMatch.pinHash !== pinHash) {
+            authMsg.textContent = "Incorrect PIN for this User ID.";
             return;
           }
-          enterApp({ userId: cleanId, name: existingLocal.name });
+          startSession({ userId, name: localMatch.name });
         } else {
-          localStorage.setItem(localKey, JSON.stringify({ userId: cleanId, name, pinHash }));
-          enterApp({ userId: cleanId, name });
+          const profile = { id: userId, userId, name, pinHash, createdAt: Date.now() };
+          writeLocalCollection("vgUsers", [...localUsers, profile]);
+          startSession({ userId, name });
         }
       }
     });
 
-    checkInForm.addEventListener("submit", async (e) => {
+    // STORY UPLOAD FROM GALLERY (24h)
+    document.getElementById("storyForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      if (!currentAccount) return;
-
-      const activity = document.getElementById("activityInput").value.trim();
-      const zoneLabel = document.getElementById("zoneInput").value.trim();
-      const windowCode = document.getElementById("windowSelect").value;
-      if (!activity || !zoneLabel) return;
-
-      const payload = {
-        userId: currentAccount.userId,
-        name: currentAccount.name,
-        activity,
-        zoneLabel,
-        windowCode,
-        active: true,
-        updatedAt: Date.now()
-      };
+      const statusEl = document.getElementById("storyStatus");
+      statusEl.className = "err";
+      const file = document.getElementById("storyFile").files[0];
+      const caption = document.getElementById("storyCaption").value.trim();
+      if (!file || !me) return;
 
       try {
-        await setDoc(doc(db, "irlCheckIns", currentAccount.userId), {
-          ...payload,
-          serverTime: serverTimestamp()
+        const mediaUrl = await fileToDataUrl(file);
+        const id = `story_${Date.now()}_${me.userId}`;
+        await saveDoc("vgStories", id, {
+          userId: me.userId,
+          userName: me.name,
+          mediaUrl,
+          mimeType: file.type,
+          caption,
+          createdAt: Date.now()
         });
-        setDbMode(false);
-        checkInStatus.textContent = `Live at "${zoneLabel}" (${activity}).`;
+        e.target.reset();
+        statusEl.className = "ok";
+        statusEl.textContent = "Story posted! It will automatically disappear after 24 hours.";
+        openTab("feedTab");
       } catch (err) {
-        setDbMode(true);
-        const list = JSON.parse(localStorage.getItem("irl_local_checkins") || "{}");
-        list[currentAccount.userId] = payload;
-        localStorage.setItem("irl_local_checkins", JSON.stringify(list));
-        latestCheckIns = Object.values(list);
-        renderFeed();
-        checkInStatus.textContent = `Live locally at "${zoneLabel}" (${activity}).`;
+        statusEl.textContent = err.message;
       }
     });
 
-    goOfflineBtn.addEventListener("click", async () => {
-      if (!currentAccount) return;
-      try {
-        await setDoc(doc(db, "irlCheckIns", currentAccount.userId), { active: false }, { merge: true });
-        checkInStatus.textContent = "You are now marked offline.";
-      } catch (err) {
-        const list = JSON.parse(localStorage.getItem("irl_local_checkins") || "{}");
-        if (list[currentAccount.userId]) list[currentAccount.userId].active = false;
-        localStorage.setItem("irl_local_checkins", JSON.stringify(list));
-        latestCheckIns = Object.values(list);
-        renderFeed();
-        checkInStatus.textContent = "Marked offline locally.";
-      }
-    });
-
-    function renderFeed() {
-      const query = searchInput.value.trim().toLowerCase();
-      const visible = latestCheckIns.filter((item) => {
-        if (!item || !item.active) return false;
-        if (blockedUsers.has(item.userId)) return false;
-        if (!query) return true;
-        return (
-          String(item.name || "").toLowerCase().includes(query) ||
-          String(item.userId || "").toLowerCase().includes(query) ||
-          String(item.activity || "").toLowerCase().includes(query) ||
-          String(item.zoneLabel || "").toLowerCase().includes(query)
-        );
+    // 24H NOTE
+    document.getElementById("noteForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const statusEl = document.getElementById("noteStatus");
+      const text = document.getElementById("noteText").value.trim();
+      if (!text || !me) return;
+      const id = `note_${me.userId}`;
+      await saveDoc("vgNotes", id, {
+        userId: me.userId,
+        userName: me.name,
+        text,
+        createdAt: Date.now()
       });
+      e.target.reset();
+      statusEl.className = "ok";
+      statusEl.textContent = "24-hour note shared!";
+      openTab("feedTab");
+    });
 
-      activeCountBadge.textContent = `${visible.length} active`;
+    // POST UPLOAD
+    document.getElementById("postForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const statusEl = document.getElementById("postStatus");
+      statusEl.className = "err";
+      const file = document.getElementById("postFile").files[0];
+      const caption = document.getElementById("postCaption").value.trim();
+      if (!caption || !me) return;
 
-      if (visible.length === 0) {
-        nearbyFeed.innerHTML = `<p class="muted">No active check-ins match right now. Post yours above to kick things off.</p>`;
+      try {
+        const mediaUrl = file ? await fileToDataUrl(file) : "";
+        const id = `post_${Date.now()}_${me.userId}`;
+        await saveDoc("vgPosts", id, {
+          userId: me.userId,
+          userName: me.name,
+          mediaUrl,
+          mimeType: file ? file.type : "",
+          caption,
+          createdAt: Date.now()
+        });
+        e.target.reset();
+        statusEl.className = "ok";
+        statusEl.textContent = "Post published!";
+        openTab("feedTab");
+      } catch (err) {
+        statusEl.textContent = err.message;
+      }
+    });
+
+    // REEL UPLOAD
+    document.getElementById("reelForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const statusEl = document.getElementById("reelStatus");
+      statusEl.className = "err";
+      const file = document.getElementById("reelFile").files[0];
+      const caption = document.getElementById("reelCaption").value.trim();
+      if (!file || !caption || !me) return;
+
+      try {
+        const mediaUrl = await fileToDataUrl(file);
+        const id = `reel_${Date.now()}_${me.userId}`;
+        await saveDoc("vgReels", id, {
+          userId: me.userId,
+          userName: me.name,
+          mediaUrl,
+          mimeType: file.type,
+          caption,
+          createdAt: Date.now()
+        });
+        e.target.reset();
+        statusEl.className = "ok";
+        statusEl.textContent = "Reel published!";
+        openTab("reelsTab");
+      } catch (err) {
+        statusEl.textContent = err.message;
+      }
+    });
+
+    function renderStories() {
+      const bar = document.getElementById("storiesBar");
+      const viewer = document.getElementById("storyViewer");
+      if (!allStories.length) {
+        bar.innerHTML = `<p class="muted">No active stories in the last 24 hours.</p>`;
+        viewer.classList.add("hidden");
         return;
       }
-
-      nearbyFeed.innerHTML = visible
-        .map((item) => {
-          const isMe = item.userId === currentAccount?.userId;
+      bar.innerHTML = allStories
+        .map((s) => {
+          const hrsLeft = Math.max(1, Math.round((TWENTY_FOUR_HOURS - (Date.now() - s.createdAt)) / 3600000));
           return `
-            <div class="feed-item">
-              <div class="feed-top">
-                <div>
-                  <strong>${escapeHtml(item.name)}</strong>
-                  <span class="muted">@${escapeHtml(item.userId)}</span>
-                </div>
-                <span class="badge">${escapeHtml(item.windowCode || "1h")}</span>
-              </div>
-              <div style="margin-bottom: 6px;">${escapeHtml(item.activity)}</div>
-              <div class="muted" style="margin-bottom: 10px;">Zone: ${escapeHtml(item.zoneLabel)}</div>
-              <div class="row">
-                <button type="button" class="small secondary ping-btn" data-zone="${escapeHtml(item.zoneLabel)}" data-name="${escapeHtml(item.name)}">Ping Meetup</button>
-                ${!isMe ? `<button type="button" class="small danger block-btn" data-uid="${escapeHtml(item.userId)}">Block</button>` : ""}
-                ${!isMe ? `<button type="button" class="small secondary report-btn" data-uid="${escapeHtml(item.userId)}">Report</button>` : ""}
-              </div>
+            <div class="story-pill" data-sid="${esc(s.id)}">
+              <strong>${esc(s.userName)}</strong>
+              <div class="muted">@${esc(s.userId)} · ${hrsLeft}h left</div>
+              ${mediaHtml(s.mediaUrl, s.mimeType)}
             </div>
           `;
         })
         .join("");
 
-      nearbyFeed.querySelectorAll(".ping-btn").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          loungeInput.value = `Hey ${btn.dataset.name}, down to meet near ${btn.dataset.zone}?`;
-          loungeInput.focus();
-        });
-      });
-
-      nearbyFeed.querySelectorAll(".block-btn").forEach((btn) => {
-        btn.addEventListener("click", () => blockUser(btn.dataset.uid));
-      });
-
-      nearbyFeed.querySelectorAll(".report-btn").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          reportTargetId.value = btn.dataset.uid;
-          reportReason.focus();
+      bar.querySelectorAll(".story-pill").forEach((el) => {
+        el.addEventListener("click", () => {
+          const story = allStories.find((x) => x.id === el.dataset.sid);
+          if (!story) return;
+          viewer.classList.remove("hidden");
+          viewer.innerHTML = `
+            <div class="row" style="justify-content: space-between; margin-bottom: 6px;">
+              <strong>${esc(story.userName)} (@${esc(story.userId)})</strong>
+              <button class="small secondary" id="closeStoryBtn" type="button">Close</button>
+            </div>
+            ${story.caption ? `<p style="margin-bottom: 8px;">${esc(story.caption)}</p>` : ""}
+            <div class="media-box">${mediaHtml(story.mediaUrl, story.mimeType)}</div>
+          `;
+          document.getElementById("closeStoryBtn").addEventListener("click", () => viewer.classList.add("hidden"));
         });
       });
     }
 
-    searchInput.addEventListener("input", renderFeed);
-    unblockAllBtn.addEventListener("click", () => {
-      blockedUsers.clear();
-      saveBlocked();
-    });
-
-    function renderMessages() {
-      const visibleMsgs = latestMessages
-        .filter((m) => !blockedUsers.has(m.userId))
-        .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
-
-      if (visibleMsgs.length === 0) {
-        loungeMessages.innerHTML = `<p class="muted">No lounge messages yet. Start a nearby meetup thread.</p>`;
+    function renderNotes() {
+      const list = document.getElementById("notesList");
+      if (!allNotes.length) {
+        list.innerHTML = `<p class="muted">No 24-hour notes right now.</p>`;
         return;
       }
-      loungeMessages.innerHTML = visibleMsgs
-        .slice(-40)
-        .map(
-          (m) => `
-          <div class="msg">
-            <div><strong>${escapeHtml(m.name)}</strong> <span class="muted">@${escapeHtml(m.userId)}</span></div>
-            <div>${escapeHtml(m.text)}</div>
+      list.innerHTML = allNotes
+        .map((n) => `
+          <div class="item-box">
+            <strong>${esc(n.userName)}</strong> <span class="muted">@${esc(n.userId)}</span>
+            <div style="margin-top: 4px;">${esc(n.text)}</div>
           </div>
-        `
-        )
+        `)
         .join("");
-      loungeMessages.scrollTop = loungeMessages.scrollHeight;
     }
 
-    loungeForm.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      if (!currentAccount) return;
-      const text = loungeInput.value.trim();
-      if (!text) return;
+    function renderPosts() {
+      const list = document.getElementById("postsList");
+      if (!allPosts.length) {
+        list.innerHTML = `<p class="muted">No posts yet. Create one in Upload / Create.</p>`;
+        return;
+      }
+      list.innerHTML = allPosts
+        .map((p) => `
+          <div class="item-box">
+            <strong>${esc(p.userName)}</strong> <span class="muted">@${esc(p.userId)}</span>
+            <p style="margin-top: 6px;">${esc(p.caption)}</p>
+            <div class="media-box">${mediaHtml(p.mediaUrl, p.mimeType)}</div>
+          </div>
+        `)
+        .join("");
+    }
 
-      const msg = {
-        userId: currentAccount.userId,
-        name: currentAccount.name,
+    function renderReels() {
+      document.getElementById("reelsTabCount").textContent = String(allReels.length);
+      const list = document.getElementById("reelsList");
+      if (!allReels.length) {
+        list.innerHTML = `<div class="item-box"><p class="muted">No reels uploaded yet. Reels will appear here once users upload them.</p></div>`;
+        return;
+      }
+      list.innerHTML = allReels
+        .map((r) => `
+          <div class="item-box">
+            <strong>${esc(r.userName)}</strong> <span class="muted">@${esc(r.userId)}</span>
+            <p style="margin-top: 6px;">${esc(r.caption)}</p>
+            <div class="media-box">${mediaHtml(r.mediaUrl, r.mimeType)}</div>
+          </div>
+        `)
+        .join("");
+    }
+
+    async function toggleFollow(targetUserId) {
+      if (!me || !targetUserId || targetUserId === me.userId) return;
+      const edgeId = `${me.userId}__${targetUserId}`;
+      const exists = allFollows.some((f) => f.followerId === me.userId && f.followingId === targetUserId);
+      if (exists) {
+        await removeDoc("vgFollows", edgeId);
+      } else {
+        await saveDoc("vgFollows", edgeId, {
+          followerId: me.userId,
+          followingId: targetUserId,
+          createdAt: Date.now()
+        });
+      }
+    }
+
+    function renderSearchAndFollow() {
+      if (!me) return;
+      const q = (document.getElementById("userSearchInput")?.value || "").trim().toLowerCase();
+      const others = allUsers.filter((u) => u.userId !== me.userId);
+      const matched = others.filter((u) => !q || u.name.toLowerCase().includes(q) || u.userId.toLowerCase().includes(q));
+
+      const resultsEl = document.getElementById("searchResults");
+      if (!matched.length) {
+        resultsEl.innerHTML = `<p class="muted">No matching registered accounts found.</p>`;
+      } else {
+        resultsEl.innerHTML = matched
+          .map((u) => {
+            const isFollowing = allFollows.some((f) => f.followerId === me.userId && f.followingId === u.userId);
+            return `
+              <div class="item-box row" style="justify-content: space-between;">
+                <div>
+                  <strong>${esc(u.name)}</strong>
+                  <div class="muted">@${esc(u.userId)}</div>
+                </div>
+                <div class="row">
+                  <button class="small ${isFollowing ? "secondary" : ""}" data-follow="${esc(u.userId)}" type="button">${isFollowing ? "Following" : "Follow"}</button>
+                  <button class="small secondary" data-chat="${esc(u.userId)}" type="button">Chat</button>
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+
+        resultsEl.querySelectorAll("[data-follow]").forEach((btn) => {
+          btn.addEventListener("click", () => toggleFollow(btn.dataset.follow));
+        });
+        resultsEl.querySelectorAll("[data-chat]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const target = allUsers.find((x) => x.userId === btn.dataset.chat);
+            if (target) {
+              activeChatPartner = target;
+              openTab("chatTab");
+              renderChatUsers();
+              renderChatMessages();
+            }
+          });
+        });
+      }
+
+      const followersEdges = allFollows.filter((f) => f.followingId === me.userId);
+      const followingEdges = allFollows.filter((f) => f.followerId === me.userId);
+
+      document.getElementById("followersCount").textContent = String(followersEdges.length);
+      document.getElementById("followingCount").textContent = String(followingEdges.length);
+
+      document.getElementById("followersList").innerHTML = followersEdges.length
+        ? followersEdges.map((f) => `<div class="item-box"><strong>@${esc(f.followerId)}</strong></div>`).join("")
+        : `<p class="muted">No followers yet.</p>`;
+
+      document.getElementById("followingList").innerHTML = followingEdges.length
+        ? followingEdges.map((f) => `<div class="item-box"><strong>@${esc(f.followingId)}</strong></div>`).join("")
+        : `<p class="muted">Not following anyone yet.</p>`;
+    }
+
+    document.getElementById("userSearchInput").addEventListener("input", renderSearchAndFollow);
+
+    function renderChatUsers() {
+      if (!me) return;
+      const list = document.getElementById("chatUserList");
+      const realUsers = allUsers.filter((u) => u.userId !== me.userId);
+      if (!realUsers.length) {
+        list.innerHTML = `<p class="muted">No other real accounts registered yet.</p>`;
+        return;
+      }
+      list.innerHTML = realUsers
+        .map((u) => {
+          const selected = activeChatPartner?.userId === u.userId;
+          return `
+            <div class="item-box row" style="justify-content: space-between; ${selected ? "border-color: var(--accent);" : ""}">
+              <div>
+                <strong>${esc(u.name)}</strong>
+                <div class="muted">@${esc(u.userId)}</div>
+              </div>
+              <button class="small secondary" data-pick="${esc(u.userId)}" type="button">Open Chat</button>
+            </div>
+          `;
+        })
+        .join("");
+
+      list.querySelectorAll("[data-pick]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          activeChatPartner = realUsers.find((x) => x.userId === btn.dataset.pick) || null;
+          renderChatUsers();
+          renderChatMessages();
+        });
+      });
+    }
+
+    function threadKey(a, b) {
+      return [a, b].sort().join("__");
+    }
+
+    function renderChatMessages() {
+      const box = document.getElementById("chatMessages");
+      const header = document.getElementById("chatHeader");
+      if (!me || !activeChatPartner) {
+        header.textContent = "Select a Real User to Chat";
+        box.innerHTML = `<p class="muted">Pick a registered user on the left to start chatting.</p>`;
+        return;
+      }
+      header.textContent = `Chat with ${activeChatPartner.name} (@${activeChatPartner.userId})`;
+      const key = threadKey(me.userId, activeChatPartner.userId);
+      const msgs = allChats.filter((m) => m.thread === key);
+      if (!msgs.length) {
+        box.innerHTML = `<p class="muted">No messages yet. Say hello!</p>`;
+        return;
+      }
+      box.innerHTML = msgs
+        .map((m) => `
+          <div class="bubble ${m.senderId === me.userId ? "mine" : ""}">
+            <div class="muted">@${esc(m.senderId)}</div>
+            <div>${esc(m.text)}</div>
+          </div>
+        `)
+        .join("");
+      box.scrollTop = box.scrollHeight;
+    }
+
+    document.getElementById("chatForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!me || !activeChatPartner) return;
+      const input = document.getElementById("chatInput");
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = "";
+      const id = `msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      await saveDoc("vgChats", id, {
+        thread: threadKey(me.userId, activeChatPartner.userId),
+        senderId: me.userId,
+        receiverId: activeChatPartner.userId,
         text,
         createdAt: Date.now()
-      };
-
-      loungeInput.value = "";
-
-      try {
-        await addDoc(collection(db, "irlLounge"), {
-          ...msg,
-          serverTime: serverTimestamp()
-        });
-        setDbMode(false);
-      } catch (err) {
-        setDbMode(true);
-        const localMsgs = JSON.parse(localStorage.getItem("irl_local_lounge") || "[]");
-        localMsgs.push(msg);
-        localStorage.setItem("irl_local_lounge", JSON.stringify(localMsgs));
-        latestMessages = localMsgs;
-        renderMessages();
-      }
+      });
     });
 
-    reportForm.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      if (!currentAccount) return;
-      const targetUserId = reportTargetId.value.trim().toLowerCase();
-      const reason = reportReason.value.trim();
-      if (!targetUserId || !reason) return;
-
-      const report = {
-        reporterId: currentAccount.userId,
-        targetUserId,
-        reason,
-        createdAt: Date.now()
-      };
-
-      try {
-        await addDoc(collection(db, "irlReports"), {
-          ...report,
-          serverTime: serverTimestamp()
-        });
-        reportStatus.classList.add("ok");
-        reportStatus.textContent = `Report submitted against @${targetUserId}.`;
-      } catch (err) {
-        const localReports = JSON.parse(localStorage.getItem("irl_local_reports") || "[]");
-        localReports.push(report);
-        localStorage.setItem("irl_local_reports", JSON.stringify(localReports));
-        reportStatus.classList.add("ok");
-        reportStatus.textContent = `Report logged locally against @${targetUserId}.`;
-      }
-
-      reportForm.reset();
-    });
-
-    function startRealtimeListeners() {
-      onSnapshot(
-        collection(db, "irlCheckIns"),
-        (snap) => {
-          setDbMode(false);
-          latestCheckIns = snap.docs.map((d) => d.data());
-          renderFeed();
-        },
-        () => {
-          setDbMode(true);
-          const list = JSON.parse(localStorage.getItem("irl_local_checkins") || "{}");
-          latestCheckIns = Object.values(list);
-          renderFeed();
-        }
-      );
-
-      onSnapshot(
-        collection(db, "irlLounge"),
-        (snap) => {
-          setDbMode(false);
-          latestMessages = snap.docs.map((d) => d.data());
-          renderMessages();
-        },
-        () => {
-          setDbMode(true);
-          latestMessages = JSON.parse(localStorage.getItem("irl_local_lounge") || "[]");
-          renderMessages();
-        }
-      );
-    }
-
-    const savedSession = JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null");
-    if (savedSession?.userId && savedSession?.name) {
-      enterApp(savedSession);
+    const saved = JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null");
+    if (saved?.userId && saved?.name) {
+      startSession(saved);
     }
   </script>
 </body>
