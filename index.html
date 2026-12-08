@@ -40,11 +40,7 @@
       border-bottom: 1px solid var(--border);
       margin-bottom: 20px;
     }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
+    .brand { display: flex; align-items: center; gap: 10px; }
     .dot {
       width: 12px;
       height: 12px;
@@ -74,10 +70,7 @@
       padding: 18px;
       margin-bottom: 16px;
     }
-    .auth-box {
-      max-width: 440px;
-      margin: 36px auto;
-    }
+    .auth-box { max-width: 440px; margin: 36px auto; }
     label {
       display: block;
       font-size: 0.85rem;
@@ -95,9 +88,7 @@
       font-size: 0.95rem;
       outline: none;
     }
-    input:focus, select:focus, textarea:focus {
-      border-color: var(--accent);
-    }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); }
     button {
       cursor: pointer;
       border: 1px solid transparent;
@@ -107,7 +98,6 @@
       font-weight: 600;
       background: var(--accent);
       color: #06131f;
-      transition: opacity 0.15s ease;
     }
     button:hover { opacity: 0.92; }
     button.secondary {
@@ -120,24 +110,14 @@
       color: #fca5a5;
       border-color: rgba(239, 68, 68, 0.35);
     }
-    button.small {
-      padding: 5px 10px;
-      font-size: 0.8rem;
-    }
-    .row {
-      display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
-      align-items: center;
-    }
+    button.small { padding: 5px 10px; font-size: 0.8rem; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
     .grid {
       display: grid;
       grid-template-columns: 1.15fr 0.85fr;
       gap: 16px;
     }
-    @media (max-width: 820px) {
-      .grid { grid-template-columns: 1fr; }
-    }
+    @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
     .feed-item {
       background: var(--surface-2);
       border: 1px solid var(--border);
@@ -190,23 +170,23 @@
         </div>
       </div>
       <div class="row" id="headerActions">
-        <span class="badge" id="dbModeBadge">Connecting to Firebase…</span>
+        <span class="badge" id="dbModeBadge">Firestore Ready · vibegram-6985f</span>
         <span class="badge hidden" id="userBadge"></span>
         <button class="secondary small hidden" id="logoutBtn" type="button">Switch Account</button>
       </div>
     </header>
 
-    <!-- STEP 1: MANDATORY ACCOUNT CREATION / SIGN-IN -->
+    <!-- STEP 1: ACCOUNT CREATION / SIGN-IN -->
     <section id="authSection" class="card auth-box">
       <h2>Create or Open Your Account</h2>
       <p class="muted">Create your account first to post live check-ins, see nearby people, and join meetups.</p>
 
       <form id="authForm">
         <label for="nameInput">Display Name</label>
-        <input id="nameInput" type="text" placeholder="e.g., Aarav Sharma" maxlength="40" required />
+        <input id="nameInput" type="text" placeholder="e.g., Bea" maxlength="40" required />
 
         <label for="userIdInput">User ID (3+ letters, numbers, or _)</label>
-        <input id="userIdInput" type="text" placeholder="e.g., aarav_irl" maxlength="24" required />
+        <input id="userIdInput" type="text" placeholder="e.g., beaurinex" maxlength="24" required />
 
         <label for="pinInput">PIN (4–6 digits)</label>
         <input id="pinInput" type="password" inputmode="numeric" pattern="\d{4,6}" placeholder="4 to 6 digits" maxlength="6" required />
@@ -223,14 +203,13 @@
     <main id="appSection" class="hidden">
       <div class="grid">
         <div>
-          <!-- Post Live Check-In -->
           <section class="card">
             <h2>Post Your Live Check-In</h2>
             <p class="muted">Share what you are doing right now and your general area/zone so nearby people can connect in real life.</p>
 
             <form id="checkInForm">
               <label for="activityInput">What are you up to right now?</label>
-              <input id="activityInput" type="text" placeholder="e.g., Grabbing coffee, outdoor run, chess at park, study session" maxlength="80" required />
+              <input id="activityInput" type="text" placeholder="e.g., Grabbing coffee, outdoor run, chess at park" maxlength="80" required />
 
               <label for="zoneInput">Area / Neighborhood / Landmark</label>
               <input id="zoneInput" type="text" placeholder="e.g., Central Park Gate 2, Main Street Cafe" maxlength="60" required />
@@ -250,7 +229,6 @@
             <div id="checkInStatus" class="status-msg ok"></div>
           </section>
 
-          <!-- Live Nearby Feed -->
           <section class="card">
             <div class="feed-top">
               <div>
@@ -270,7 +248,6 @@
         </div>
 
         <div>
-          <!-- Live Meetup Ping & Lounge Chat -->
           <section class="card">
             <h2>Nearby Meetup Lounge</h2>
             <p class="muted">Coordinate a quick meetup spot or send a live ping to people currently active.</p>
@@ -278,15 +255,14 @@
             <div class="msg-list" id="loungeMessages"></div>
 
             <form id="loungeForm" class="row">
-              <input id="loungeInput" type="text" placeholder="Suggest a spot or time (e.g., 15 mins at fountain)…" maxlength="180" style="flex: 1;" required />
+              <input id="loungeInput" type="text" placeholder="Suggest a spot or time…" maxlength="180" style="flex: 1;" required />
               <button type="submit">Send</button>
             </form>
           </section>
 
-          <!-- Safety & Report Panel -->
           <section class="card">
             <h2>Safety &amp; Report</h2>
-            <p class="muted">Block users locally to hide their check-ins and messages, or submit a report if someone acts inappropriately.</p>
+            <p class="muted">Block users locally to hide their check-ins and messages, or submit a report.</p>
             <form id="reportForm">
               <label for="reportTargetId">Target User ID to Report</label>
               <input id="reportTargetId" type="text" placeholder="e.g., user_id_here" required />
@@ -308,14 +284,15 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
     import {
-      getDatabase,
-      ref,
-      get,
-      set,
-      push,
-      onValue,
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      addDoc,
+      collection,
+      onSnapshot,
       serverTimestamp
-    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-database.js";
+    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyAWUdxjVPc1tQa1g7Tu4B6MsK54KqS51s",
@@ -327,12 +304,13 @@
     };
 
     const app = initializeApp(firebaseConfig);
-    const db = getDatabase(app);
-        function withTimeout(promise, ms = 2500) {
+    const db = getFirestore(app);
+
+    function withTimeout(promise, ms = 3000) {
       return Promise.race([
         promise,
         new Promise((_, reject) =>
-          setTimeout(() => reject(new Error("Firebase request timed out")), ms)
+          setTimeout(() => reject(new Error("Firestore request timed out")), ms)
         )
       ]);
     }
@@ -341,7 +319,6 @@
     const BLOCK_KEY = "irl_pulse_blocked_v1";
 
     let currentAccount = null;
-    let useLocalFallback = false;
     let latestCheckIns = [];
     let latestMessages = [];
     let blockedUsers = new Set(JSON.parse(localStorage.getItem(BLOCK_KEY) || "[]"));
@@ -386,12 +363,11 @@
     }
 
     function setDbMode(fallback) {
-      useLocalFallback = fallback;
       if (fallback) {
-        dbModeBadge.textContent = "Local Preview Mode (DB Rules/Offline)";
+        dbModeBadge.textContent = "Local Fallback Mode";
         dbModeBadge.classList.add("warn");
       } else {
-        dbModeBadge.textContent = "Connected: vibegram-6985f";
+        dbModeBadge.textContent = "Connected: Cloud Firestore";
         dbModeBadge.classList.remove("warn");
       }
     }
@@ -437,7 +413,7 @@
     authForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       authStatus.classList.remove("ok");
-      authStatus.textContent = "Checking account…";
+      authStatus.textContent = "Opening account…";
 
       const name = document.getElementById("nameInput").value.trim();
       const rawId = document.getElementById("userIdInput").value.trim().toLowerCase();
@@ -453,11 +429,11 @@
       const localKey = `irl_local_user_${cleanId}`;
 
       try {
-        const userRef = ref(db, `irlUsers/${cleanId}`);
-        const snap = await get(userRef);
+        const userRef = doc(db, "irlUsers", cleanId);
+        const snap = await withTimeout(getDoc(userRef), 3000);
 
         if (snap.exists()) {
-          const existing = snap.val();
+          const existing = snap.data();
           if (existing.pinHash !== pinHash) {
             authStatus.textContent = "That User ID is already in use or the PIN did not match.";
             return;
@@ -473,12 +449,11 @@
           pinHash,
           createdAt: serverTimestamp()
         };
-        await withTimeout(set(userRef, profile), 2500);
+        await withTimeout(setDoc(userRef, profile), 3000);
         localStorage.setItem(localKey, JSON.stringify({ userId: cleanId, name, pinHash }));
         setDbMode(false);
         enterApp({ userId: cleanId, name });
       } catch (err) {
-        // Graceful local fallback if Firebase rules block unauthenticated custom auth reads/writes
         setDbMode(true);
         const existingLocal = JSON.parse(localStorage.getItem(localKey) || "null");
         if (existingLocal) {
@@ -514,7 +489,7 @@
       };
 
       try {
-        await set(ref(db, `irlCheckIns/${currentAccount.userId}`), {
+        await setDoc(doc(db, "irlCheckIns", currentAccount.userId), {
           ...payload,
           serverTime: serverTimestamp()
         });
@@ -534,7 +509,7 @@
     goOfflineBtn.addEventListener("click", async () => {
       if (!currentAccount) return;
       try {
-        await set(ref(db, `irlCheckIns/${currentAccount.userId}/active`), false);
+        await setDoc(doc(db, "irlCheckIns", currentAccount.userId), { active: false }, { merge: true });
         checkInStatus.textContent = "You are now marked offline.";
       } catch (err) {
         const list = JSON.parse(localStorage.getItem("irl_local_checkins") || "{}");
@@ -617,7 +592,10 @@
     });
 
     function renderMessages() {
-      const visibleMsgs = latestMessages.filter((m) => !blockedUsers.has(m.userId));
+      const visibleMsgs = latestMessages
+        .filter((m) => !blockedUsers.has(m.userId))
+        .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+
       if (visibleMsgs.length === 0) {
         loungeMessages.innerHTML = `<p class="muted">No lounge messages yet. Start a nearby meetup thread.</p>`;
         return;
@@ -652,7 +630,7 @@
       loungeInput.value = "";
 
       try {
-        await set(push(ref(db, "irlLounge")), {
+        await addDoc(collection(db, "irlLounge"), {
           ...msg,
           serverTime: serverTimestamp()
         });
@@ -682,7 +660,7 @@
       };
 
       try {
-        await set(push(ref(db, "irlReports")), {
+        await addDoc(collection(db, "irlReports"), {
           ...report,
           serverTime: serverTimestamp()
         });
@@ -700,12 +678,11 @@
     });
 
     function startRealtimeListeners() {
-      onValue(
-        ref(db, "irlCheckIns"),
+      onSnapshot(
+        collection(db, "irlCheckIns"),
         (snap) => {
           setDbMode(false);
-          const val = snap.val() || {};
-          latestCheckIns = Object.values(val);
+          latestCheckIns = snap.docs.map((d) => d.data());
           renderFeed();
         },
         () => {
@@ -716,12 +693,11 @@
         }
       );
 
-      onValue(
-        ref(db, "irlLounge"),
+      onSnapshot(
+        collection(db, "irlLounge"),
         (snap) => {
           setDbMode(false);
-          const val = snap.val() || {};
-          latestMessages = Object.values(val);
+          latestMessages = snap.docs.map((d) => d.data());
           renderMessages();
         },
         () => {
@@ -739,4 +715,3 @@
   </script>
 </body>
 </html>
-
