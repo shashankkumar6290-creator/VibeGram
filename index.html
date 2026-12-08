@@ -608,8 +608,8 @@
 
     function isCurrentUserSuspended() {
       if (!me) return false;
-      const myRecord = allUsers.find((u) => u.userId === me.userId);
-      return myRecord?.status === "suspended";
+      const myRecord = allUsers.find((u) => u.userId === me.userId || u.id === me.userId);
+      return myRecord?.suspended === true || myRecord?.status === "suspended";
     }
 
     function enforceSuspensionState() {
@@ -648,6 +648,7 @@
         allUsers = docs;
         renderSearchAndFollow();
         renderChatUsers();
+        renderAdminReports();
         enforceSuspensionState();
       });
 
@@ -745,7 +746,7 @@
           startSession({ userId, name: existing.name });
           return;
         }
-        const profile = { userId, name, pinHash, status: "active", createdAt: Date.now() };
+        const profile = { userId, name, pinHash, suspended: false, status: "active", createdAt: Date.now() };
         await setDoc(doc(db, "vgUsers", userId), profile);
         startSession({ userId, name });
       } catch {
@@ -756,7 +757,7 @@
           }
           startSession({ userId, name: localMatch.name });
         } else {
-          const profile = { id: userId, userId, name, pinHash, status: "active", createdAt: Date.now() };
+          const profile = { id: userId, userId, name, pinHash, suspended: false, status: "active", createdAt: Date.now() };
           writeLocalCollection("vgUsers", [...localUsers, profile]);
           startSession({ userId, name });
         }
@@ -1311,13 +1312,15 @@
 
     async function reviewReport(reportId, targetUserId, decision) {
       if (!me) return;
-      const targetUser = allUsers.find((u) => u.userId === targetUserId);
-      const nextAccountStatus = decision === "suspend" ? "suspended" : "active";
+      const isSuspended = decision === "suspend";
+      const targetUser = allUsers.find((u) => u.userId === targetUserId || u.id === targetUserId);
 
       if (targetUser) {
-        await saveDoc("vgUsers", targetUserId, {
+        const docKey = targetUser.id || targetUserId;
+        await saveDoc("vgUsers", docKey, {
           ...targetUser,
-          status: nextAccountStatus,
+          suspended: isSuspended,
+          status: isSuspended ? "suspended" : "active",
           reviewedBy: me.userId,
           reviewedAt: Date.now()
         });
@@ -1327,7 +1330,7 @@
       if (report) {
         await saveDoc("vgReports", reportId, {
           ...report,
-          status: decision === "suspend" ? "suspended" : "dismissed",
+          status: isSuspended ? "suspended" : "dismissed",
           reviewedBy: me.userId,
           reviewedAt: Date.now()
         });
@@ -1344,8 +1347,9 @@
 
       box.innerHTML = allReports
         .map((r) => {
-          const targetAcc = allUsers.find((u) => u.userId === r.targetUserId);
-          const accStatus = targetAcc?.status || "active";
+          const targetAcc = allUsers.find((u) => u.userId === r.targetUserId || u.id === r.targetUserId);
+          const isSuspended = targetAcc?.suspended === true || targetAcc?.status === "suspended";
+          const accStatus = isSuspended ? "suspended" : "active";
           return `
             <div class="item-box">
               <div class="row" style="justify-content: space-between; margin-bottom: 4px;">
