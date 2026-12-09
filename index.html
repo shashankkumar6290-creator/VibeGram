@@ -309,7 +309,7 @@
               <div id="vgReportStatus"></div>
             </div>
 
-            <div class="card">
+            <div id="adminPanelCard" class="card hidden">
               <h2>Admin Report Review &amp; Account Suspension</h2>
               <p class="muted" style="margin-bottom: 10px;">Review submitted reports and decide whether to suspend the reported account.</p>
               <div id="adminReportsList"></div>
@@ -612,6 +612,12 @@
       return myRecord?.suspended === true || myRecord?.status === "suspended";
     }
 
+    function isCurrentUserAdmin() {
+      if (!me) return false;
+      const myRecord = allUsers.find((u) => u.userId === me.userId || u.id === me.userId);
+      return myRecord?.role === "admin";
+    }
+
     function enforceSuspensionState() {
       if (!me) return;
       const suspended = isCurrentUserSuspended();
@@ -746,7 +752,7 @@
           startSession({ userId, name: existing.name });
           return;
         }
-        const profile = { userId, name, pinHash, suspended: false, status: "active", createdAt: Date.now() };
+        const profile = { userId, name, pinHash, role: "user", suspended: false, status: "active", createdAt: Date.now() };
         await setDoc(doc(db, "vgUsers", userId), profile);
         startSession({ userId, name });
       } catch {
@@ -757,7 +763,7 @@
           }
           startSession({ userId, name: localMatch.name });
         } else {
-          const profile = { id: userId, userId, name, pinHash, suspended: false, status: "active", createdAt: Date.now() };
+          const profile = { id: userId, userId, name, pinHash, role: "user", suspended: false, status: "active", createdAt: Date.now() };
           writeLocalCollection("vgUsers", [...localUsers, profile]);
           startSession({ userId, name });
         }
@@ -1311,7 +1317,7 @@
     });
 
     async function reviewReport(reportId, targetUserId, decision) {
-      if (!me) return;
+      if (!me || !isCurrentUserAdmin()) return;
       const isSuspended = decision === "suspend";
       const targetUser = allUsers.find((u) => u.userId === targetUserId || u.id === targetUserId);
 
@@ -1338,8 +1344,18 @@
     }
 
     function renderAdminReports() {
+      const card = document.getElementById("adminPanelCard");
       const box = document.getElementById("adminReportsList");
-      if (!box) return;
+      if (!card || !box) return;
+
+      if (!isCurrentUserAdmin()) {
+        card.classList.add("hidden");
+        box.innerHTML = "";
+        return;
+      }
+
+      card.classList.remove("hidden");
+
       if (!allReports.length) {
         box.innerHTML = `<p class="muted">No reports submitted yet.</p>`;
         return;
