@@ -196,9 +196,9 @@
         <div class="grid-2">
           <div class="card">
             <h2>Add Story From Gallery or Link (24h)</h2>
-            <p class="muted">Pick a small gallery file (under ~1.8 MB) OR paste a video/image/social link.</p>
+            <p class="muted">Gallery photos are compressed automatically; for videos or large files, paste a link.</p>
             <form id="storyForm">
-              <label for="storyFile">Gallery File (Optional if Link Provided, under ~1.8 MB)</label>
+              <label for="storyFile">Gallery File (Optional if Link Provided)</label>
               <input id="storyFile" type="file" accept="image/*,video/*,.mp4,.webm,.mov,.m4v,.3gp" />
 
               <label for="storyUrl">Video / Image / Instagram / YouTube / TikTok / Snapchat Link</label>
@@ -233,7 +233,7 @@
           <div class="card">
             <h2>Upload a Post (Gallery or Link)</h2>
             <form id="postForm">
-              <label for="postFile">Gallery File (Optional, under ~1.8 MB)</label>
+              <label for="postFile">Gallery File (Optional — photos auto-compressed)</label>
               <input id="postFile" type="file" accept="image/*,video/*,.mp4,.webm,.mov,.m4v,.3gp" />
 
               <label for="postUrl">Photo / Video / Instagram / YouTube / TikTok / Snapchat Link (Optional)</label>
@@ -252,7 +252,7 @@
           <div class="card">
             <h2>Upload a Reel (Gallery Video or Link)</h2>
             <form id="reelForm">
-              <label for="reelFile">Gallery Video (Optional if Link Provided, under ~1.8 MB)</label>
+              <label for="reelFile">Gallery Video (Optional if Link Provided, under ~750 KB or use a link)</label>
               <input id="reelFile" type="file" accept="video/*,.mp4,.webm,.mov,.m4v,.3gp" />
 
               <label for="reelUrl">Video / Instagram / YouTube / TikTok / Snapchat Link</label>
@@ -400,12 +400,41 @@
       return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
     }
 
-    function fileToDataUrl(file) {
+    function compressImageFile(file, maxWidth = 900, quality = 0.72) {
       return new Promise((resolve, reject) => {
-        if (!file) return resolve("");
-        if (file.size > 1800000) {
-          return reject(new Error("Please choose a smaller gallery file (under ~1.8 MB) or paste a link instead."));
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL("image/jpeg", quality));
+          };
+          img.onerror = () => reject(new Error("Could not decode image."));
+          img.src = String(reader.result || "");
+        };
+        reader.onerror = () => reject(new Error("Could not read file from gallery."));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function fileToDataUrl(file) {
+      if (!file) return "";
+      if (file.type && file.type.startsWith("image/")) {
+        const compressed = await compressImageFile(file);
+        if (compressed.length > 950000) {
+          throw new Error("Image is still too large after compression. Try a smaller photo or paste a link.");
         }
+        return compressed;
+      }
+      if (file.size > 750000) {
+        throw new Error("Videos/files over ~750 KB exceed Firestore's 1 MB document limit. Paste a video link instead.");
+      }
+      return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result || ""));
         reader.onerror = () => reject(new Error("Could not read file from gallery."));
@@ -794,7 +823,7 @@
       const externalUrl = document.getElementById("storyUrl").value.trim();
       const caption = document.getElementById("storyCaption").value.trim();
       if ((!file && !externalUrl) || !me) {
-        statusEl.textContent = "Choose a gallery file (under ~1.8 MB) or paste a link.";
+        statusEl.textContent = "Choose a gallery file or paste a link.";
         return;
       }
 
@@ -901,7 +930,7 @@
       const externalUrl = document.getElementById("reelUrl").value.trim();
       const caption = document.getElementById("reelCaption").value.trim();
       if ((!file && !externalUrl) || !caption || !me) {
-        statusEl.textContent = "Choose a gallery video (under ~1.8 MB) or paste a link.";
+        statusEl.textContent = "Choose a gallery video (under ~750 KB) or paste a link.";
         return;
       }
 
