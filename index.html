@@ -568,15 +568,16 @@
     }
 
     async function saveDoc(colName, id, data) {
+      const localList = readLocalCollection(colName).filter((x) => x.id !== id);
+      localList.push({ id, ...data });
+      writeLocalCollection(colName, localList);
+
       try {
         await setDoc(doc(db, colName, id), data);
         syncBadge.textContent = "Synced · Firestore";
         return { ok: true };
       } catch (err) {
         syncBadge.textContent = "Local Cache Fallback";
-        const list = readLocalCollection(colName).filter((x) => x.id !== id);
-        list.push({ id, ...data });
-        writeLocalCollection(colName, list);
         return { ok: false, error: err?.message || "Firestore write failed" };
       }
     }
@@ -690,7 +691,17 @@
       });
 
       bindCollection("vgPosts", (docs) => {
-        allPosts = docs.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        const localPosts = readLocalCollection("vgPosts");
+        const mergedMap = new Map();
+        for (const item of localPosts) {
+          if (item?.id) mergedMap.set(item.id, item);
+        }
+        for (const item of docs) {
+          if (item?.id) mergedMap.set(item.id, item);
+        }
+        const merged = Array.from(mergedMap.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        writeLocalCollection("vgPosts", merged);
+        allPosts = merged;
         renderPosts();
       });
 
@@ -852,7 +863,8 @@
       try {
         const mediaUrl = file ? await fileToDataUrl(file) : "";
         const id = `post_${Date.now()}_${me.userId}`;
-        const res = await saveDoc("vgPosts", id, {
+        const postDoc = {
+          id,
           userId: me.userId,
           userName: me.name,
           mediaUrl,
@@ -860,7 +872,11 @@
           mimeType: file ? file.type : "",
           caption,
           createdAt: Date.now()
-        });
+        };
+        allPosts = [postDoc, ...allPosts.filter((p) => p.id !== id)];
+        renderPosts();
+
+        const res = await saveDoc("vgPosts", id, postDoc);
         if (!res.ok) {
           statusEl.className = "err";
           statusEl.textContent = `Saved locally only, not synced to others: ${res.error}`;
