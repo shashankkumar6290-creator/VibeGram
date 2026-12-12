@@ -199,7 +199,7 @@
             <p class="muted">Pick a small gallery file (under ~1.8 MB) OR paste a video/image/social link.</p>
             <form id="storyForm">
               <label for="storyFile">Gallery File (Optional if Link Provided, under ~1.8 MB)</label>
-              <input id="storyFile" type="file" accept="image/*,video/*" />
+              <input id="storyFile" type="file" accept="image/*,video/*,.mp4,.webm,.mov,.m4v,.3gp" />
 
               <label for="storyUrl">Video / Image / Instagram / YouTube / TikTok / Snapchat Link</label>
               <input id="storyUrl" type="url" placeholder="https://..." />
@@ -234,7 +234,7 @@
             <h2>Upload a Post (Gallery or Link)</h2>
             <form id="postForm">
               <label for="postFile">Gallery File (Optional, under ~1.8 MB)</label>
-              <input id="postFile" type="file" accept="image/*,video/*" />
+              <input id="postFile" type="file" accept="image/*,video/*,.mp4,.webm,.mov,.m4v,.3gp" />
 
               <label for="postUrl">Photo / Video / Instagram / YouTube / TikTok / Snapchat Link (Optional)</label>
               <input id="postUrl" type="url" placeholder="https://..." />
@@ -253,7 +253,7 @@
             <h2>Upload a Reel (Gallery Video or Link)</h2>
             <form id="reelForm">
               <label for="reelFile">Gallery Video (Optional if Link Provided, under ~1.8 MB)</label>
-              <input id="reelFile" type="file" accept="video/*" />
+              <input id="reelFile" type="file" accept="video/*,.mp4,.webm,.mov,.m4v,.3gp" />
 
               <label for="reelUrl">Video / Instagram / YouTube / TikTok / Snapchat Link</label>
               <input id="reelUrl" type="url" placeholder="https://..." />
@@ -489,7 +489,7 @@
       if (isDirectVideo(source, mimeType)) {
         const fallbackId = `vid_err_${Math.random().toString(36).slice(2, 9)}`;
         return `
-          <video src="${esc(source)}" controls playsinline webkit-playsinline preload="metadata" onerror="document.getElementById('${fallbackId}')?.classList.remove('hidden')"></video>
+          <video src="${esc(source)}" controls playsinline webkit-playsinline preload="auto" style="width:100%;max-height:360px;object-fit:contain;background:#000;border-radius:10px;" onerror="document.getElementById('${fallbackId}')?.classList.remove('hidden')"></video>
           <div id="${fallbackId}" class="muted hidden" style="margin-top:6px;">Could not play inline in this browser.</div>
           ${sourceBarHtml(ext)}
         `;
@@ -1007,6 +1007,12 @@
           await removeDoc("vgPosts", btn.dataset.delPost);
           allPosts = allPosts.filter((x) => x.id !== btn.dataset.delPost);
           renderPosts();
+        });
+      });
+
+      list.querySelectorAll("video").forEach((vid) => {
+        vid.addEventListener("click", () => {
+          if (vid.paused) vid.play().catch(() => {});
         });
       });
     }
