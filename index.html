@@ -516,20 +516,12 @@
         `;
       }
 
-      const igEmbedUrl = extractInstagramEmbedUrl(source);
-      if (igEmbedUrl) {
-        if (compact) {
-          return `
-            <div class="muted" style="margin-top:6px;">Instagram Reel / Post · Tap to view</div>
-            ${sourceBarHtml(ext)}
-          `;
-        }
+      if (extractInstagramEmbedUrl(source)) {
         return `
-          <div style="margin-top:8px;border-radius:10px;overflow:hidden;background:#000;border:1px solid var(--border);height:420px;position:relative;">
-            <iframe src="${esc(igEmbedUrl)}" style="width:100%;height:495px;margin-top:-6px;border:0;display:block;" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share" allowfullscreen></iframe>
+          <div class="item-box" style="margin-top: 8px; margin-bottom: 0;">
+            <div class="muted">Instagram restricts direct playback inside external apps. Tap Open App to watch.</div>
+            ${sourceBarHtml(ext)}
           </div>
-          <div class="muted" style="margin-top:6px;">If Instagram blocks in-app playback for this link, tap Open App below.</div>
-          ${sourceBarHtml(ext)}
         `;
       }
 
