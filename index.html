@@ -86,8 +86,9 @@
       border: 2px solid var(--accent-2); border-radius: 12px; padding: 8px; cursor: pointer;
     }
     .story-pill img, .story-pill video, .media-box img, .media-box video {
-      width: 100%; max-height: 320px; object-fit: cover; border-radius: 10px; display: block; margin-top: 6px; background: #000;
+      width: 100%; max-height: 360px; object-fit: contain; border-radius: 10px; display: block; margin-top: 6px; background: #000;
     }
+    .media-box video { min-height: 220px; }
     .item-box {
       background: var(--surface-2); border: 1px solid var(--border);
       border-radius: 12px; padding: 12px; margin-bottom: 10px;
@@ -443,7 +444,7 @@
       return (
         source.startsWith("data:video/") ||
         (mimeType && mimeType.startsWith("video/")) ||
-        /\.(mp4|webm|mov|ogg|m4v)(\?.*)?$/i.test(source)
+        /\.(mp4|webm|mov|ogg|m4v|3gp)(\?.*)?$/i.test(source)
       );
     }
 
@@ -488,7 +489,7 @@
       if (isDirectVideo(source, mimeType)) {
         const fallbackId = `vid_err_${Math.random().toString(36).slice(2, 9)}`;
         return `
-          <video src="${esc(source)}" controls playsinline preload="metadata" onerror="document.getElementById('${fallbackId}')?.classList.remove('hidden')"></video>
+          <video src="${esc(source)}" controls playsinline webkit-playsinline preload="metadata" onerror="document.getElementById('${fallbackId}')?.classList.remove('hidden')"></video>
           <div id="${fallbackId}" class="muted hidden" style="margin-top:6px;">Could not play inline in this browser.</div>
           ${sourceBarHtml(ext)}
         `;
@@ -505,7 +506,7 @@
       if (ytId) {
         if (compact) {
           return `
-            <div class="muted" style="margin-top:6px;">YouTube Video</div>
+            <div class="muted" style="margin-top:6px;">YouTube Video · Tap to play</div>
             ${sourceBarHtml(ext)}
           `;
         }
@@ -519,7 +520,7 @@
       if (igEmbedUrl) {
         if (compact) {
           return `
-            <div class="muted" style="margin-top:6px;">Instagram Reel / Post</div>
+            <div class="muted" style="margin-top:6px;">Instagram Reel / Post · Tap to view</div>
             ${sourceBarHtml(ext)}
           `;
         }
@@ -946,6 +947,9 @@
             ${story.caption ? `<p style="margin-bottom: 8px;">${esc(story.caption)}</p>` : ""}
             <div class="media-box">${mediaHtml(story.mediaUrl, story.mimeType, story.externalUrl, false)}</div>
           `;
+          viewer.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          const vid = viewer.querySelector("video");
+          if (vid) vid.play().catch(() => {});
           document.getElementById("closeStoryBtn").addEventListener("click", () => viewer.classList.add("hidden"));
           const delBtn = document.getElementById("viewerDelStoryBtn");
           if (delBtn) {
