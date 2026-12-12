@@ -571,11 +571,13 @@
       try {
         await setDoc(doc(db, colName, id), data);
         syncBadge.textContent = "Synced · Firestore";
-      } catch {
+        return { ok: true };
+      } catch (err) {
         syncBadge.textContent = "Local Cache Fallback";
         const list = readLocalCollection(colName).filter((x) => x.id !== id);
         list.push({ id, ...data });
         writeLocalCollection(colName, list);
+        return { ok: false, error: err?.message || "Firestore write failed" };
       }
     }
 
@@ -788,7 +790,7 @@
       try {
         const mediaUrl = file ? await fileToDataUrl(file) : "";
         const id = `story_${Date.now()}_${me.userId}`;
-        await saveDoc("vgStories", id, {
+        const res = await saveDoc("vgStories", id, {
           userId: me.userId,
           userName: me.name,
           mediaUrl,
@@ -797,6 +799,11 @@
           caption,
           createdAt: Date.now()
         });
+        if (!res.ok) {
+          statusEl.className = "err";
+          statusEl.textContent = `Saved locally only, not synced to others: ${res.error}`;
+          return;
+        }
         e.target.reset();
         statusEl.className = "ok";
         statusEl.textContent = "Story posted! It will automatically disappear after 24 hours.";
@@ -814,12 +821,17 @@
       const text = document.getElementById("noteText").value.trim();
       if (!text || !me) return;
       const id = `note_${me.userId}`;
-      await saveDoc("vgNotes", id, {
+      const res = await saveDoc("vgNotes", id, {
         userId: me.userId,
         userName: me.name,
         text,
         createdAt: Date.now()
       });
+      if (!res.ok) {
+        statusEl.className = "err";
+        statusEl.textContent = `Saved locally only, not synced to others: ${res.error}`;
+        return;
+      }
       e.target.reset();
       statusEl.className = "ok";
       statusEl.textContent = "24-hour note shared!";
@@ -840,7 +852,7 @@
       try {
         const mediaUrl = file ? await fileToDataUrl(file) : "";
         const id = `post_${Date.now()}_${me.userId}`;
-        await saveDoc("vgPosts", id, {
+        const res = await saveDoc("vgPosts", id, {
           userId: me.userId,
           userName: me.name,
           mediaUrl,
@@ -849,6 +861,11 @@
           caption,
           createdAt: Date.now()
         });
+        if (!res.ok) {
+          statusEl.className = "err";
+          statusEl.textContent = `Saved locally only, not synced to others: ${res.error}`;
+          return;
+        }
         e.target.reset();
         statusEl.className = "ok";
         statusEl.textContent = "Post published!";
@@ -875,7 +892,7 @@
       try {
         const mediaUrl = file ? await fileToDataUrl(file) : "";
         const id = `reel_${Date.now()}_${me.userId}`;
-        await saveDoc("vgReels", id, {
+        const res = await saveDoc("vgReels", id, {
           userId: me.userId,
           userName: me.name,
           mediaUrl,
@@ -886,6 +903,11 @@
           comments: [],
           createdAt: Date.now()
         });
+        if (!res.ok) {
+          statusEl.className = "err";
+          statusEl.textContent = `Saved locally only, not synced to others: ${res.error}`;
+          return;
+        }
         e.target.reset();
         statusEl.className = "ok";
         statusEl.textContent = "Reel published!";
