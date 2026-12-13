@@ -3,7 +3,43 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#090d16" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="VibeGram" />
   <title>VibeGram Social — Stories, Reels, Posts, Notes & Chat</title>
+  <link id="vgManifestLink" rel="manifest" href="" />
+  <link id="vgFaviconLink" rel="icon" type="image/png" href="./icon.png" />
+  <link id="vgAppleIconLink" rel="apple-touch-icon" href="./icon.png" />
+  <script>
+    (function setupVibeGramManifest() {
+      try {
+        const iconHref = new URL("./icon.png", window.location.href).href;
+        const favLink = document.getElementById("vgFaviconLink");
+        const appleLink = document.getElementById("vgAppleIconLink");
+        if (favLink) favLink.href = iconHref;
+        if (appleLink) appleLink.href = iconHref;
+
+        const manifest = {
+          name: "VibeGram",
+          short_name: "VibeGram",
+          start_url: "./",
+          scope: "./",
+          display: "standalone",
+          background_color: "#090d16",
+          theme_color: "#090d16",
+          icons: [
+            { src: iconHref, sizes: "192x192", type: "image/png", purpose: "any maskable" },
+            { src: iconHref, sizes: "512x512", type: "image/png", purpose: "any maskable" }
+          ]
+        };
+
+        const manifestLink = document.getElementById("vgManifestLink");
+        if (manifestLink) {
+          manifestLink.href = "data:application/manifest+json;charset=utf-8," + encodeURIComponent(JSON.stringify(manifest));
+        }
+      } catch {}
+    })();
+  </script>
   <style>
     :root {
       --bg: #090d16;
@@ -29,6 +65,14 @@
     header {
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
       gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--border); margin-bottom: 16px;
+    }
+    .brand-row {
+      display: flex; align-items: center; gap: 11px;
+    }
+    .brand-mark {
+      width: 42px; height: 42px; flex-shrink: 0; border-radius: 12px;
+      background: var(--surface); border: 1px solid var(--border);
+      object-fit: cover; display: block;
     }
     h1 { font-size: 1.3rem; font-weight: 700; }
     h2 { font-size: 1.05rem; font-weight: 600; margin-bottom: 10px; }
@@ -110,9 +154,12 @@
 <body>
   <div class="wrap">
     <header>
-      <div>
-        <h1>VibeGram</h1>
-        <div class="muted">Stories (24h) · Notes (24h) · Posts · Reels · Follow · Real-User Chat</div>
+      <div class="brand-row">
+        <img class="brand-mark" src="./icon.png" alt="VibeGram logo" />
+        <div>
+          <h1>VibeGram</h1>
+          <div class="muted">Stories (24h) · Notes (24h) · Posts · Reels · Follow · Real-User Chat</div>
+        </div>
       </div>
       <div class="row">
         <span class="badge" id="syncBadge">Firestore · vibegram-6985f</span>
