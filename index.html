@@ -596,6 +596,24 @@
       } catch {}
     }
 
+    function readSavedSession() {
+      try {
+        return JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
+      } catch {
+        return null;
+      }
+    }
+
+    function writeSavedSession(user) {
+      try {
+        if (user) {
+          localStorage.setItem(SESSION_KEY, JSON.stringify(user));
+        } else {
+          localStorage.removeItem(SESSION_KEY);
+        }
+      } catch {}
+    }
+
     async function saveDoc(colName, id, data) {
       const localList = readLocalCollection(colName).filter((x) => x.id !== id);
       localList.push({ id, ...data });
@@ -676,7 +694,7 @@
 
     function startSession(user) {
       me = user;
-      sessionStorage.setItem(SESSION_KEY, JSON.stringify(user));
+      writeSavedSession(user);
       meBadge.textContent = `${user.name} (@${user.userId})`;
       meBadge.classList.remove("hidden");
       switchAccountBtn.classList.remove("hidden");
@@ -757,7 +775,7 @@
     }
 
     switchAccountBtn.addEventListener("click", () => {
-      sessionStorage.removeItem(SESSION_KEY);
+      writeSavedSession(null);
       me = null;
       activeChatPartner = null;
       appView.classList.add("hidden");
@@ -900,6 +918,8 @@
           externalUrl,
           mimeType: file ? file.type : "",
           caption,
+          likes: [],
+          comments: [],
           createdAt: Date.now()
         };
         allPosts = [postDoc, ...allPosts.filter((p) => p.id !== id)];
@@ -1047,6 +1067,65 @@
         .join("");
     }
 
+    async function togglePostLike(postId) {
+      if (isCurrentUserSuspended() || !me) return;
+      const post = allPosts.find((p) => p.id === postId);
+      if (!post) return;
+      const currentLikes = Array.isArray(post.likes) ? [...post.likes] : [];
+      const idx = currentLikes.indexOf(me.userId);
+      if (idx === -1) {
+        currentLikes.push(me.userId);
+      } else {
+        currentLikes.splice(idx, 1);
+      }
+      const updated = { ...post, likes: currentLikes };
+      allPosts = allPosts.map((p) => (p.id === postId ? updated : p));
+      renderPosts();
+      await saveDoc("vgPosts", postId, updated);
+    }
+
+    async function addPostComment(postId, text) {
+      if (isCurrentUserSuspended() || !me) return;
+      const clean = String(text || "").trim();
+      if (!clean) return;
+      const post = allPosts.find((p) => p.id === postId);
+      if (!post) return;
+      const nextComments = [
+        ...(Array.isArray(post.comments) ? post.comments : []),
+        {
+          id: `pcmt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          userId: me.userId,
+          userName: me.name,
+          text: clean,
+          createdAt: Date.now()
+        }
+      ];
+      const updated = { ...post, comments: nextComments };
+      allPosts = allPosts.map((p) => (p.id === postId ? updated : p));
+      renderPosts();
+      await saveDoc("vgPosts", postId, updated);
+    }
+
+    async function sharePost(post) {
+      const shareUrl = (post.externalUrl || window.location.href).trim();
+      const shareTitle = `${post.userName} (@${post.userId}) on VibeGram`;
+      const shareText = post.caption ? `${shareTitle}: ${post.caption}` : shareTitle;
+      try {
+        if (navigator.share) {
+          await navigator.share({ title: shareTitle, text: shareText, url: shareUrl });
+          return;
+        }
+      } catch (err) {
+        if (err?.name === "AbortError") return;
+      }
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        alert("Post link copied to clipboard!");
+      } catch {
+        prompt("Copy this post link:", shareUrl);
+      }
+    }
+
     function renderPosts() {
       const list = document.getElementById("postsList");
       if (!allPosts.length) {
@@ -1056,6 +1135,23 @@
       list.innerHTML = allPosts
         .map((p) => {
           const isMine = p.userId === me?.userId;
+          const likes = Array.isArray(p.likes) ? p.likes : [];
+          const comments = Array.isArray(p.comments) ? p.comments : [];
+          const likedByMe = me ? likes.includes(me.userId) : false;
+
+          const commentsHtml = comments.length
+            ? comments
+                .map(
+                  (c) => `
+                    <div style="padding:6px 8px;margin-top:6px;border-radius:8px;background:rgba(9,13,22,0.55);border:1px solid var(--border);">
+                      <strong>${esc(c.userName)}</strong> <span class="muted">@${esc(c.userId)}</span>
+                      <div style="margin-top:2px;">${esc(c.text)}</div>
+                    </div>
+                  `
+                )
+                .join("")
+            : `<div class="muted" style="margin-top:6px;">No comments yet.</div>`;
+
           return `
             <div class="item-box">
               <div class="row" style="justify-content: space-between;">
@@ -1064,6 +1160,22 @@
               </div>
               <p style="margin-top: 6px;">${esc(p.caption)}</p>
               <div class="media-box">${mediaHtml(p.mediaUrl, p.mimeType, p.externalUrl, false)}</div>
+
+              <div class="row" style="margin-top: 10px; gap: 8px;">
+                <button class="small ${likedByMe ? "" : "secondary"} like-post-btn" data-like-post="${esc(p.id)}" type="button">
+                  ${likedByMe ? "Liked" : "Like"} (${likes.length})
+                </button>
+                <span class="badge">Comments (${comments.length})</span>
+                <button class="small secondary share-post-btn" data-share-post="${esc(p.id)}" type="button">Share</button>
+              </div>
+
+              <div style="margin-top: 10px;">
+                ${commentsHtml}
+                <form class="row post-comment-form" data-cmt-post="${esc(p.id)}" style="margin-top: 8px;">
+                  <input type="text" placeholder="Add a comment..." maxlength="200" style="flex: 1;" required />
+                  <button class="small" type="submit">Comment</button>
+                </form>
+              </div>
             </div>
           `;
         })
@@ -1074,6 +1186,27 @@
           await removeDoc("vgPosts", btn.dataset.delPost);
           allPosts = allPosts.filter((x) => x.id !== btn.dataset.delPost);
           renderPosts();
+        });
+      });
+
+      list.querySelectorAll(".like-post-btn").forEach((btn) => {
+        btn.addEventListener("click", () => togglePostLike(btn.dataset.likePost));
+      });
+
+      list.querySelectorAll(".share-post-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const post = allPosts.find((x) => x.id === btn.dataset.sharePost);
+          if (post) sharePost(post);
+        });
+      });
+
+      list.querySelectorAll(".post-comment-form").forEach((form) => {
+        form.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const input = form.querySelector("input");
+          const val = input.value;
+          input.value = "";
+          await addPostComment(form.dataset.cmtPost, val);
         });
       });
 
@@ -1489,7 +1622,7 @@
       statusEl.textContent = `Report submitted for @${targetUserId} for review.`;
     });
 
-    const saved = JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null");
+    const saved = readSavedSession();
     if (saved?.userId && saved?.name) {
       startSession(saved);
     }
