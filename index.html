@@ -120,6 +120,15 @@
     .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
     .tab-btn.active { background: var(--accent); color: #05101c; border-color: var(--accent); }
+    .notif-dot {
+      display: inline-block; width: 9px; height: 9px; border-radius: 999px;
+      background: var(--accent); box-shadow: 0 0 8px rgba(56, 189, 248, 0.75);
+      flex-shrink: 0;
+    }
+    .notif-item.unread {
+      border-color: rgba(56, 189, 248, 0.5);
+      background: rgba(24, 34, 53, 0.95);
+    }
     .grid-2 { display: grid; grid-template-columns: 1.25fr 0.75fr; gap: 14px; }
     @media (max-width: 840px) { .grid-2 { grid-template-columns: 1fr; } }
     .stories-row {
@@ -196,7 +205,15 @@
         <button class="tab-btn secondary" data-tab="reelsTab" type="button">Reels (<span id="reelsTabCount">0</span>)</button>
         <button class="tab-btn secondary" data-tab="createTab" type="button">Upload / Create</button>
         <button class="tab-btn secondary" data-tab="peopleTab" type="button">Search & Follow</button>
-        <button class="tab-btn secondary" data-tab="chatTab" type="button">Chat</button>
+        <button class="tab-btn secondary" data-tab="notificationsTab" type="button">
+          Notifications (<span id="unreadNotifCount">0</span>)
+        </button>
+        <button class="tab-btn secondary" data-tab="chatTab" type="button">
+          <span class="row" style="gap: 6px;">
+            <span>Chat</span>
+            <span id="chatTabDot" class="notif-dot hidden" title="New unread messages"></span>
+          </span>
+        </button>
       </div>
 
       <!-- TAB 1: FEED, 24H STORIES, 24H NOTES, POSTS -->
@@ -366,12 +383,23 @@
         </div>
       </section>
 
-      <!-- TAB 5: REAL-USER CHAT -->
+      <!-- TAB 5: NOTIFICATIONS -->
+      <section id="notificationsTab" class="tab-panel hidden">
+        <div class="card">
+          <div class="row" style="justify-content: space-between; margin-bottom: 10px;">
+            <h2>Notifications</h2>
+            <button class="small secondary" id="markAllReadBtn" type="button">Mark All Read</button>
+          </div>
+          <div id="notificationsList"></div>
+        </div>
+      </section>
+
+      <!-- TAB 6: REAL-USER CHAT -->
       <section id="chatTab" class="tab-panel hidden">
         <div class="grid-2">
           <div class="card">
             <h2>Real Users</h2>
-            <p class="muted" style="margin-bottom: 10px;">Select a real registered user to chat with.</p>
+            <p class="muted" style="margin-bottom: 10px;">Select a real registered user to chat with. A dot marks users who messaged you.</p>
             <div id="chatUserList"></div>
           </div>
 
@@ -424,6 +452,7 @@
     let allFollows = [];
     let allChats = [];
     let allReports = [];
+    let allNotifications = [];
     let activeChatPartner = null;
 
     const authView = document.getElementById("authView");
@@ -440,6 +469,16 @@
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;");
+    }
+
+    function formatTimeAgo(ts) {
+      const diff = Math.max(0, Date.now() - Number(ts || 0));
+      const mins = Math.floor(diff / 60000);
+      if (mins < 1) return "Just now";
+      if (mins < 60) return `${mins}m ago`;
+      const hrs = Math.floor(mins / 60);
+      if (hrs < 24) return `${hrs}h ago`;
+      return `${Math.floor(hrs / 24)}d ago`;
     }
 
     async function hashPin(pin) {
@@ -623,6 +662,9 @@
       document.querySelectorAll(".tab-btn").forEach((b) => {
         b.classList.toggle("active", b.dataset.tab === tabId);
       });
+      if (tabId === "chatTab" && activeChatPartner && me) {
+        markThreadMessagesRead(activeChatPartner.userId);
+      }
     };
 
     document.querySelectorAll(".tab-btn").forEach((btn) => {
@@ -703,6 +745,83 @@
         }
       );
     }
+
+    // NOTIFICATIONS HELPERS
+    async function createNotification({ recipientId, actorId, type, message, targetId = "" }) {
+      if (!recipientId || !actorId) return;
+      const id = `notif_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      const item = {
+        id,
+        recipientId,
+        actorId,
+        type,
+        message,
+        targetId,
+        read: false,
+        createdAt: Date.now()
+      };
+      allNotifications = [item, ...allNotifications.filter((n) => n.id !== id)];
+      renderNotifications();
+      await saveDoc("vgNotifications", id, item);
+    }
+
+    function getMyNotifications() {
+      if (!me) return [];
+      return allNotifications
+        .filter((n) => n.recipientId === me.userId)
+        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    }
+
+    function renderNotifications() {
+      const countEl = document.getElementById("unreadNotifCount");
+      const listEl = document.getElementById("notificationsList");
+      if (!me || !countEl || !listEl) return;
+
+      const mine = getMyNotifications();
+      const unreadCount = mine.filter((n) => !n.read).length;
+      countEl.textContent = String(unreadCount);
+
+      if (!mine.length) {
+        listEl.innerHTML = `<p class="muted">No notifications yet. You will see alerts here when someone follows you, likes your posts or reels, or when a report you submitted is reviewed.</p>`;
+        return;
+      }
+
+      listEl.innerHTML = mine
+        .map((n) => `
+          <div class="item-box notif-item ${n.read ? "" : "unread"}" data-nid="${esc(n.id)}" style="cursor: pointer;">
+            <div class="row" style="justify-content: space-between; gap: 8px;">
+              <div class="row" style="gap: 8px;">
+                ${n.read ? "" : `<span class="notif-dot" title="Unread"></span>`}
+                <span>${esc(n.message)}</span>
+              </div>
+              <span class="muted">${formatTimeAgo(n.createdAt)}</span>
+            </div>
+          </div>
+        `)
+        .join("");
+
+      listEl.querySelectorAll(".notif-item").forEach((el) => {
+        el.addEventListener("click", async () => {
+          const notif = mine.find((x) => x.id === el.dataset.nid);
+          if (!notif || notif.read) return;
+          const updated = { ...notif, read: true };
+          allNotifications = allNotifications.map((x) => (x.id === notif.id ? updated : x));
+          renderNotifications();
+          await saveDoc("vgNotifications", notif.id, updated);
+        });
+      });
+    }
+
+    document.getElementById("markAllReadBtn").addEventListener("click", async () => {
+      if (!me) return;
+      const unread = getMyNotifications().filter((n) => !n.read);
+      for (const n of unread) {
+        const updated = { ...n, read: true };
+        allNotifications = allNotifications.map((x) => (x.id === n.id ? updated : x));
+        await saveDoc("vgNotifications", n.id, updated);
+      }
+      renderNotifications();
+    });
 
     function isCurrentUserSuspended() {
       if (!me) return false;
@@ -809,8 +928,14 @@
         renderSearchAndFollow();
       });
 
+      bindCollection("vgNotifications", (docs) => {
+        allNotifications = docs.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        renderNotifications();
+      });
+
       bindCollection("vgChats", (docs) => {
         allChats = docs.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+        renderChatUsers();
         renderChatMessages();
       });
 
@@ -1120,8 +1245,10 @@
       if (!post) return;
       const currentLikes = Array.isArray(post.likes) ? [...post.likes] : [];
       const idx = currentLikes.indexOf(me.userId);
+      let isNewLike = false;
       if (idx === -1) {
         currentLikes.push(me.userId);
+        isNewLike = true;
       } else {
         currentLikes.splice(idx, 1);
       }
@@ -1129,6 +1256,17 @@
       allPosts = allPosts.map((p) => (p.id === postId ? updated : p));
       renderPosts();
       await saveDoc("vgPosts", postId, updated);
+
+      if (isNewLike && post.userId && post.userId !== me.userId) {
+        const title = (post.caption || "Untitled").trim();
+        await createNotification({
+          recipientId: post.userId,
+          actorId: me.userId,
+          type: "like_post",
+          message: `@${me.userId} liked your "${title}" post`,
+          targetId: post.id
+        });
+      }
     }
 
     async function addPostComment(postId, text) {
@@ -1270,8 +1408,10 @@
       if (!reel) return;
       const currentLikes = Array.isArray(reel.likes) ? [...reel.likes] : [];
       const idx = currentLikes.indexOf(me.userId);
+      let isNewLike = false;
       if (idx === -1) {
         currentLikes.push(me.userId);
+        isNewLike = true;
       } else {
         currentLikes.splice(idx, 1);
       }
@@ -1279,6 +1419,17 @@
       allReels = allReels.map((r) => (r.id === reelId ? updated : r));
       renderReels();
       await saveDoc("vgReels", reelId, updated);
+
+      if (isNewLike && reel.userId && reel.userId !== me.userId) {
+        const title = (reel.caption || "Untitled").trim();
+        await createNotification({
+          recipientId: reel.userId,
+          actorId: me.userId,
+          type: "like_reel",
+          message: `@${me.userId} liked your "${title}" reel`,
+          targetId: reel.id
+        });
+      }
     }
 
     async function addReelComment(reelId, text) {
@@ -1422,6 +1573,13 @@
           followingId: targetUserId,
           createdAt: Date.now()
         });
+        await createNotification({
+          recipientId: targetUserId,
+          actorId: me.userId,
+          type: "follow",
+          message: `@${me.userId} started following you`,
+          targetId: me.userId
+        });
       }
     }
 
@@ -1463,6 +1621,7 @@
             if (target) {
               activeChatPartner = target;
               openTab("chatTab");
+              markThreadMessagesRead(target.userId);
               renderChatUsers();
               renderChatMessages();
             }
@@ -1493,10 +1652,39 @@
 
     document.getElementById("userSearchInput").addEventListener("input", renderSearchAndFollow);
 
+    // UNREAD CHAT INDICATORS
+    function getUnreadFromSender(senderUserId) {
+      if (!me) return 0;
+      return allChats.filter(
+        (m) => m.senderId === senderUserId && m.receiverId === me.userId && m.read !== true
+      ).length;
+    }
+
+    async function markThreadMessagesRead(senderUserId) {
+      if (!me || !senderUserId) return;
+      const unread = allChats.filter(
+        (m) => m.senderId === senderUserId && m.receiverId === me.userId && m.read !== true
+      );
+      if (!unread.length) return;
+      for (const m of unread) {
+        const updated = { ...m, read: true };
+        allChats = allChats.map((x) => (x.id === m.id ? updated : x));
+        await saveDoc("vgChats", m.id, updated);
+      }
+      renderChatUsers();
+    }
+
     function renderChatUsers() {
       if (!me) return;
       const list = document.getElementById("chatUserList");
+      const chatTabDot = document.getElementById("chatTabDot");
       const realUsers = allUsers.filter((u) => u.userId !== me.userId);
+
+      const hasAnyUnread = realUsers.some((u) => getUnreadFromSender(u.userId) > 0);
+      if (chatTabDot) {
+        chatTabDot.classList.toggle("hidden", !hasAnyUnread);
+      }
+
       if (!realUsers.length) {
         list.innerHTML = `<p class="muted">No other real accounts registered yet.</p>`;
         return;
@@ -1504,11 +1692,15 @@
       list.innerHTML = realUsers
         .map((u) => {
           const selected = activeChatPartner?.userId === u.userId;
+          const unreadCount = getUnreadFromSender(u.userId);
           return `
             <div class="item-box row" style="justify-content: space-between; ${selected ? "border-color: var(--accent);" : ""}">
-              <div>
-                <strong>${esc(u.name)}</strong>
-                <div class="muted">@${esc(u.userId)}</div>
+              <div class="row" style="gap: 8px;">
+                ${unreadCount > 0 ? `<span class="notif-dot" title="${unreadCount} unread message(s)"></span>` : ""}
+                <div>
+                  <strong>${esc(u.name)}</strong>
+                  <div class="muted">@${esc(u.userId)}${unreadCount > 0 ? ` · ${unreadCount} new` : ""}</div>
+                </div>
               </div>
               <button class="small secondary" data-pick="${esc(u.userId)}" type="button">Open Chat</button>
             </div>
@@ -1517,8 +1709,11 @@
         .join("");
 
       list.querySelectorAll("[data-pick]").forEach((btn) => {
-        btn.addEventListener("click", () => {
+        btn.addEventListener("click", async () => {
           activeChatPartner = realUsers.find((x) => x.userId === btn.dataset.pick) || null;
+          if (activeChatPartner) {
+            await markThreadMessagesRead(activeChatPartner.userId);
+          }
           renderChatUsers();
           renderChatMessages();
         });
@@ -1569,6 +1764,7 @@
         senderId: me.userId,
         receiverId: activeChatPartner.userId,
         text,
+        read: false,
         createdAt: Date.now()
       });
     });
@@ -1576,7 +1772,9 @@
     async function reviewReport(reportId, targetUserId, decision) {
       if (!me || !isCurrentUserAdmin()) return;
       const isSuspended = decision === "suspend";
+      const report = allReports.find((r) => r.id === reportId);
       const targetUser = allUsers.find((u) => u.userId === targetUserId || u.id === targetUserId);
+      const cleanTarget = String(targetUser?.userId || targetUserId || "").replace(/^@+/, "");
 
       if (targetUser) {
         const docKey = targetUser.id || targetUserId;
@@ -1589,7 +1787,6 @@
         });
       }
 
-      const report = allReports.find((r) => r.id === reportId);
       if (report) {
         await saveDoc("vgReports", reportId, {
           ...report,
@@ -1597,6 +1794,19 @@
           reviewedBy: me.userId,
           reviewedAt: Date.now()
         });
+
+        if (report.reporterId && cleanTarget) {
+          const outcomeMsg = isSuspended
+            ? `@${cleanTarget} this account was suspended`
+            : `@${cleanTarget} this account wasn't suspended`;
+          await createNotification({
+            recipientId: report.reporterId,
+            actorId: me.userId,
+            type: isSuspended ? "report_suspended" : "report_not_suspended",
+            message: outcomeMsg,
+            targetId: reportId
+          });
+        }
       }
     }
 
