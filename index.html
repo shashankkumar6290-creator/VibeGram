@@ -61,10 +61,36 @@
       line-height: 1.45;
       min-height: 100vh;
     }
-    .wrap { max-width: 1120px; margin: 0 auto; padding: 16px 14px 56px; }
+    #snowCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 9999;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 16px 14px 56px; position: relative; z-index: 1; }
     header {
-      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between;
       gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--border); margin-bottom: 16px;
+    }
+    .header-right {
+      display: flex; flex-direction: column; align-items: flex-end; gap: 8px; margin-left: auto;
+    }
+    .xmas-banner {
+      font-family: Georgia, "Times New Roman", serif;
+      font-style: italic;
+      font-weight: 700;
+      font-size: 1.02rem;
+      letter-spacing: 0.03em;
+      padding: 5px 14px;
+      border-radius: 999px;
+      color: #fff1f2;
+      background: linear-gradient(120deg, rgba(220, 38, 38, 0.34), rgba(22, 163, 74, 0.32));
+      border: 1px solid rgba(254, 202, 202, 0.45);
+      box-shadow: 0 0 18px rgba(248, 113, 113, 0.22), inset 0 0 10px rgba(255, 255, 255, 0.08);
+      text-shadow: 0 1px 10px rgba(255, 255, 255, 0.35);
+      user-select: none;
     }
     .brand-row {
       display: flex; align-items: center; gap: 11px;
@@ -161,6 +187,7 @@
   </style>
 </head>
 <body>
+  <canvas id="snowCanvas" aria-hidden="true"></canvas>
   <div class="wrap">
     <header>
       <div class="brand-row">
@@ -170,10 +197,13 @@
           <div class="muted">Stories (24h) · Notes (24h) · Posts · Reels · Follow · Real-User Chat</div>
         </div>
       </div>
-      <div class="row">
-        <span class="badge" id="syncBadge">Firestore · vibegram-6985f</span>
-        <span class="badge hidden" id="meBadge"></span>
-        <button class="secondary small hidden" id="switchAccountBtn" type="button">Switch Account</button>
+      <div class="header-right">
+        <div class="xmas-banner">Merry Christmas</div>
+        <div class="row">
+          <span class="badge" id="syncBadge">Firestore · vibegram-6985f</span>
+          <span class="badge hidden" id="meBadge"></span>
+          <button class="secondary small hidden" id="switchAccountBtn" type="button">Switch Account</button>
+        </div>
       </div>
     </header>
 
@@ -415,6 +445,59 @@
       </section>
     </main>
   </div>
+
+  <script>
+    (function startContinuousSnowfall() {
+      const canvas = document.getElementById("snowCanvas");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      let width = (canvas.width = window.innerWidth);
+      let height = (canvas.height = window.innerHeight);
+
+      const flakeCount = Math.min(120, Math.max(45, Math.floor((width * height) / 14000)));
+      const flakes = Array.from({ length: flakeCount }, () => ({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        r: 1.4 + Math.random() * 2.8,
+        vy: 0.7 + Math.random() * 1.4,
+        vx: -0.45 + Math.random() * 0.9,
+        sway: Math.random() * Math.PI * 2,
+        swaySpeed: 0.012 + Math.random() * 0.02,
+        alpha: 0.45 + Math.random() * 0.5
+      }));
+
+      window.addEventListener("resize", () => {
+        width = canvas.width = window.innerWidth;
+        height = canvas.height = window.innerHeight;
+      });
+
+      function tick() {
+        ctx.clearRect(0, 0, width, height);
+        for (const f of flakes) {
+          f.sway += f.swaySpeed;
+          f.x += f.vx + Math.sin(f.sway) * 0.45;
+          f.y += f.vy;
+
+          if (f.y > height + 8) {
+            f.y = -8;
+            f.x = Math.random() * width;
+          }
+          if (f.x > width + 8) f.x = -8;
+          if (f.x < -8) f.x = width + 8;
+
+          ctx.fillStyle = `rgba(248, 250, 252, ${f.alpha})`;
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        requestAnimationFrame(tick);
+      }
+
+      requestAnimationFrame(tick);
+    })();
+  </script>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
