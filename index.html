@@ -113,6 +113,12 @@
       border-radius: 14px; padding: 16px; margin-bottom: 14px;
     }
     .auth-card { max-width: 430px; margin: 32px auto; }
+    .auth-mode-switch {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px;
+    }
+    .auth-mode-btn.active {
+      background: var(--accent); color: #05101c; border-color: var(--accent);
+    }
     label { display: block; font-size: 0.84rem; color: var(--muted); margin-top: 10px; margin-bottom: 5px; }
     input, textarea, select {
       width: 100%; background: var(--surface-2); color: var(--text);
@@ -207,11 +213,32 @@
       </div>
     </header>
 
-    <!-- STEP 1: MANDATORY ACCOUNT CREATION / SIGN-IN -->
+    <!-- STEP 1: SEPARATE LOG IN AND CREATE ACCOUNT -->
     <section id="authView" class="card auth-card">
-      <h2>Create or Sign In to Account</h2>
-      <p class="muted">Create your account first so other real users can find you, follow you, view your content, and chat with you.</p>
-      <form id="authForm">
+      <div class="auth-mode-switch" role="tablist" aria-label="Authentication Mode">
+        <button id="showLoginBtn" class="auth-mode-btn active secondary" type="button" role="tab" aria-selected="true">Log In</button>
+        <button id="showSignupBtn" class="auth-mode-btn secondary" type="button" role="tab" aria-selected="false">Create Account</button>
+      </div>
+
+      <form id="loginForm">
+        <h2>Log In to Your Account</h2>
+        <p class="muted">Sign in with your existing User ID and PIN.</p>
+
+        <label for="loginId">User ID</label>
+        <input id="loginId" type="text" placeholder="e.g., riya_v" maxlength="24" required />
+
+        <label for="loginPin">PIN (4–6 digits)</label>
+        <input id="loginPin" type="password" inputmode="numeric" pattern="\d{4,6}" placeholder="4–6 digits" maxlength="6" required />
+
+        <div style="margin-top: 14px;">
+          <button type="submit" style="width: 100%;">Log In</button>
+        </div>
+      </form>
+
+      <form id="signupForm" class="hidden">
+        <h2>Create a New Account</h2>
+        <p class="muted">Register your account so other real users can find you, follow you, view your content, and chat with you.</p>
+
         <label for="accName">Display Name</label>
         <input id="accName" type="text" placeholder="e.g., Riya Verma" maxlength="40" required />
 
@@ -222,9 +249,10 @@
         <input id="accPin" type="password" inputmode="numeric" pattern="\d{4,6}" placeholder="4–6 digits" maxlength="6" required />
 
         <div style="margin-top: 14px;">
-          <button type="submit" style="width: 100%;">Continue to VibeGram</button>
+          <button type="submit" style="width: 100%;">Create Account</button>
         </div>
       </form>
+
       <div id="authMsg" class="err"></div>
     </section>
 
@@ -540,11 +568,28 @@
 
     const authView = document.getElementById("authView");
     const appView = document.getElementById("appView");
-    const authForm = document.getElementById("authForm");
+    const showLoginBtn = document.getElementById("showLoginBtn");
+    const showSignupBtn = document.getElementById("showSignupBtn");
+    const loginForm = document.getElementById("loginForm");
+    const signupForm = document.getElementById("signupForm");
     const authMsg = document.getElementById("authMsg");
     const meBadge = document.getElementById("meBadge");
     const switchAccountBtn = document.getElementById("switchAccountBtn");
     const syncBadge = document.getElementById("syncBadge");
+
+    function setAuthMode(mode) {
+      const isLogin = mode === "login";
+      showLoginBtn.classList.toggle("active", isLogin);
+      showSignupBtn.classList.toggle("active", !isLogin);
+      showLoginBtn.setAttribute("aria-selected", String(isLogin));
+      showSignupBtn.setAttribute("aria-selected", String(!isLogin));
+      loginForm.classList.toggle("hidden", !isLogin);
+      signupForm.classList.toggle("hidden", isLogin);
+      authMsg.textContent = "";
+    }
+
+    showLoginBtn.addEventListener("click", () => setAuthMode("login"));
+    showSignupBtn.addEventListener("click", () => setAuthMode("signup"));
 
     function esc(s) {
       return String(s ?? "")
@@ -1037,11 +1082,52 @@
       authView.classList.remove("hidden");
       meBadge.classList.add("hidden");
       switchAccountBtn.classList.add("hidden");
-      authForm.reset();
-      authMsg.textContent = "";
+      loginForm.reset();
+      signupForm.reset();
+      setAuthMode("login");
     });
 
-    authForm.addEventListener("submit", async (e) => {
+    loginForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      authMsg.textContent = "";
+      const userId = document.getElementById("loginId").value.trim().toLowerCase().replace(/[^a-z0-9_]/g, "");
+      const pin = document.getElementById("loginPin").value.trim();
+
+      if (userId.length < 3 || !/^\d{4,6}$/.test(pin)) {
+        authMsg.textContent = "Enter a valid 3+ character User ID and 4–6 digit PIN.";
+        return;
+      }
+
+      const pinHash = await hashPin(pin);
+      const localUsers = readLocalCollection("vgUsers");
+      const localMatch = localUsers.find((u) => u.userId === userId);
+
+      try {
+        const snap = await getDoc(doc(db, "vgUsers", userId));
+        if (!snap.exists()) {
+          authMsg.textContent = "Account not found. Switch to Create Account to register.";
+          return;
+        }
+        const existing = snap.data();
+        if (existing.pinHash !== pinHash) {
+          authMsg.textContent = "Incorrect PIN for this User ID.";
+          return;
+        }
+        startSession({ userId, name: existing.name });
+      } catch {
+        if (!localMatch) {
+          authMsg.textContent = "Account not found in local cache. Switch to Create Account or check connection.";
+          return;
+        }
+        if (localMatch.pinHash !== pinHash) {
+          authMsg.textContent = "Incorrect PIN for this User ID.";
+          return;
+        }
+        startSession({ userId, name: localMatch.name });
+      }
+    });
+
+    signupForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       authMsg.textContent = "";
       const name = document.getElementById("accName").value.trim();
@@ -1060,12 +1146,7 @@
       try {
         const snap = await getDoc(doc(db, "vgUsers", userId));
         if (snap.exists()) {
-          const existing = snap.data();
-          if (existing.pinHash !== pinHash) {
-            authMsg.textContent = "User ID already exists and PIN does not match.";
-            return;
-          }
-          startSession({ userId, name: existing.name });
+          authMsg.textContent = "That User ID is already taken. Switch to Log In instead.";
           return;
         }
         const profile = { userId, name, pinHash, role: "user", suspended: false, status: "active", createdAt: Date.now() };
@@ -1073,16 +1154,12 @@
         startSession({ userId, name });
       } catch {
         if (localMatch) {
-          if (localMatch.pinHash !== pinHash) {
-            authMsg.textContent = "Incorrect PIN for this User ID.";
-            return;
-          }
-          startSession({ userId, name: localMatch.name });
-        } else {
-          const profile = { id: userId, userId, name, pinHash, role: "user", suspended: false, status: "active", createdAt: Date.now() };
-          writeLocalCollection("vgUsers", [...localUsers, profile]);
-          startSession({ userId, name });
+          authMsg.textContent = "That User ID is already taken. Switch to Log In instead.";
+          return;
         }
+        const profile = { id: userId, userId, name, pinHash, role: "user", suspended: false, status: "active", createdAt: Date.now() };
+        writeLocalCollection("vgUsers", [...localUsers, profile]);
+        startSession({ userId, name });
       }
     });
 
