@@ -468,6 +468,7 @@
               <input id="chatInput" type="text" placeholder="Type a message..." maxlength="300" style="flex: 1;" required />
               <button type="submit">Send</button>
             </form>
+            <div id="chatStatus" class="err"></div>
           </div>
         </div>
       </section>
@@ -1871,6 +1872,7 @@
       list.querySelectorAll("[data-pick]").forEach((btn) => {
         btn.addEventListener("click", async () => {
           activeChatPartner = realUsers.find((x) => x.userId === btn.dataset.pick) || null;
+          document.getElementById("chatStatus").textContent = "";
           if (activeChatPartner) {
             await markThreadMessagesRead(activeChatPartner.userId);
           }
@@ -1912,21 +1914,44 @@
 
     document.getElementById("chatForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      if (isCurrentUserSuspended()) return;
-      if (!me || !activeChatPartner) return;
+      const statusEl = document.getElementById("chatStatus");
+      statusEl.textContent = "";
+      if (isCurrentUserSuspended() || !me || !activeChatPartner) return;
+
       const input = document.getElementById("chatInput");
       const text = input.value.trim();
       if (!text) return;
-      input.value = "";
+
       const id = `msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-      await saveDoc("vgChats", id, {
+      const msgDoc = {
+        id,
         thread: threadKey(me.userId, activeChatPartner.userId),
         senderId: me.userId,
         receiverId: activeChatPartner.userId,
         text,
         read: false,
         createdAt: Date.now()
-      });
+      };
+
+      const res = await saveDoc("vgChats", id, msgDoc);
+      if (!res.ok) {
+        input.value = text;
+        statusEl.className = "err";
+        statusEl.textContent = `Message not synced to Firestore: ${res.error}`;
+        return;
+      }
+
+      allChats = [...allChats.filter((m) => m.id !== id), msgDoc]
+        .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+      renderChatMessages();
+      renderChatUsers();
+
+      input.value = "";
+      statusEl.className = "ok";
+      statusEl.textContent = "Sent";
+      setTimeout(() => {
+        if (statusEl.textContent === "Sent") statusEl.textContent = "";
+      }, 1500);
     });
 
     async function reviewReport(reportId, targetUserId, decision) {
