@@ -77,19 +77,20 @@
     .header-right {
       display: flex; flex-direction: column; align-items: flex-end; gap: 8px; margin-left: auto;
     }
-    .xmas-banner {
-      font-family: Georgia, "Times New Roman", serif;
-      font-style: italic;
-      font-weight: 700;
-      font-size: 1.02rem;
-      letter-spacing: 0.03em;
-      padding: 5px 14px;
+    .ny-banner {
+      font-family: "Trebuchet MS", "Arial Black", Impact, sans-serif;
+      font-style: normal;
+      font-weight: 800;
+      font-size: 0.88rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      padding: 6px 15px;
       border-radius: 999px;
-      color: #fff1f2;
-      background: linear-gradient(120deg, rgba(220, 38, 38, 0.34), rgba(22, 163, 74, 0.32));
-      border: 1px solid rgba(254, 202, 202, 0.45);
-      box-shadow: 0 0 18px rgba(248, 113, 113, 0.22), inset 0 0 10px rgba(255, 255, 255, 0.08);
-      text-shadow: 0 1px 10px rgba(255, 255, 255, 0.35);
+      color: #fef9c3;
+      background: linear-gradient(120deg, rgba(56, 189, 248, 0.24), rgba(168, 85, 247, 0.26), rgba(250, 204, 21, 0.24));
+      border: 1px solid rgba(253, 224, 71, 0.55);
+      box-shadow: 0 0 20px rgba(56, 189, 248, 0.22), inset 0 0 10px rgba(254, 240, 138, 0.14);
+      text-shadow: 0 0 12px rgba(253, 224, 71, 0.45);
       user-select: none;
     }
     .brand-row {
@@ -204,7 +205,7 @@
         </div>
       </div>
       <div class="header-right">
-        <div class="xmas-banner">Merry Christmas</div>
+        <div class="ny-banner">Happy New Year</div>
         <div class="row">
           <span class="badge" id="syncBadge">Firestore · vibegram-6985f</span>
           <span class="badge hidden" id="meBadge"></span>
@@ -434,7 +435,7 @@
 
             <div id="adminPanelCard" class="card hidden">
               <h2>Admin Report Review &amp; Account Suspension</h2>
-              <p class="muted" style="margin-bottom: 10px;">Review submitted reports and decide whether to suspend the reported account.</p>
+              <p class="muted" style="margin-bottom: 10px;">Review submitted reports, decide whether to suspend the reported account, or delete reviewed reports.</p>
               <div id="adminReportsList"></div>
             </div>
           </div>
@@ -853,8 +854,10 @@
       try {
         await deleteDoc(doc(db, colName, id));
         syncBadge.textContent = "Synced · Firestore";
-      } catch {
+        return { ok: true };
+      } catch (err) {
         syncBadge.textContent = "Local Cache Fallback";
+        return { ok: false, error: err?.message || "Firestore delete failed" };
       }
     }
 
@@ -1995,6 +1998,16 @@
       }
     }
 
+    async function deleteReport(reportId) {
+      if (!me || !isCurrentUserAdmin() || !reportId) return;
+      const res = await removeDoc("vgReports", reportId);
+      allReports = allReports.filter((r) => r.id !== reportId);
+      renderAdminReports();
+      if (!res.ok) {
+        alert(`Removed locally, but Firestore delete failed: ${res.error}`);
+      }
+    }
+
     function renderAdminReports() {
       const card = document.getElementById("adminPanelCard");
       const box = document.getElementById("adminReportsList");
@@ -2029,6 +2042,7 @@
               <div class="row">
                 <button class="small" style="background: var(--danger); color: #fff;" data-decide="suspend" data-rid="${esc(r.id)}" data-uid="${esc(r.targetUserId)}" type="button">Suspend Account</button>
                 <button class="small secondary" data-decide="dismiss" data-rid="${esc(r.id)}" data-uid="${esc(r.targetUserId)}" type="button">Keep Active</button>
+                <button class="small danger-btn" data-del-report="${esc(r.id)}" type="button">Delete Report</button>
               </div>
             </div>
           `;
@@ -2038,6 +2052,12 @@
       box.querySelectorAll("[data-decide]").forEach((btn) => {
         btn.addEventListener("click", () => {
           reviewReport(btn.dataset.rid, btn.dataset.uid, btn.dataset.decide);
+        });
+      });
+
+      box.querySelectorAll("[data-del-report]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          deleteReport(btn.dataset.delReport);
         });
       });
     }
