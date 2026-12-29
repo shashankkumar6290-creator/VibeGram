@@ -135,10 +135,12 @@
     button:disabled { opacity: 0.45; cursor: not-allowed; }
     button.secondary { background: var(--surface-2); color: var(--text); border-color: var(--border); }
     button.purple { background: var(--accent-2); color: #fff; }
+    button.ok-btn { background: var(--ok); color: #052010; }
     button.danger-btn {
       background: rgba(239, 68, 68, 0.16); color: #fca5a5;
       border-color: rgba(239, 68, 68, 0.45);
     }
+    button.end-call-btn { background: var(--danger); color: #fff; }
     button.small { padding: 5px 10px; font-size: 0.78rem; }
     .open-app-btn {
       display: inline-block; padding: 5px 11px; border-radius: 8px;
@@ -188,6 +190,33 @@
       background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(148, 163, 184, 0.15);
     }
     .bubble.mine { border-color: rgba(56, 189, 248, 0.45); }
+    .call-overlay {
+      position: fixed; inset: 0; background: rgba(4, 7, 15, 0.86);
+      backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center;
+      padding: 16px; z-index: 10000;
+    }
+    .call-modal {
+      width: 100%; max-width: 560px; background: var(--surface);
+      border: 1px solid var(--border); border-radius: 16px; padding: 18px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+    }
+    .video-stage {
+      position: relative; width: 100%; aspect-ratio: 16 / 10;
+      background: #020617; border: 1px solid var(--border); border-radius: 12px;
+      overflow: hidden; margin: 12px 0;
+    }
+    .video-stage video {
+      width: 100%; height: 100%; object-fit: cover; display: block;
+    }
+    #localVideo {
+      position: absolute; right: 10px; bottom: 10px;
+      width: 124px; height: 84px; border-radius: 10px;
+      border: 2px solid var(--accent); object-fit: cover; background: #0f172a;
+    }
+    .audio-placeholder {
+      height: 100%; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 6px; padding: 16px; text-align: center;
+    }
     .err { color: #fca5a5; font-size: 0.86rem; margin-top: 8px; }
     .ok { color: #86efac; font-size: 0.86rem; margin-top: 8px; }
     .hidden { display: none !important; }
@@ -463,7 +492,13 @@
           </div>
 
           <div class="card" id="chatPanelCard">
-            <h2 id="chatHeader">Select a User to Chat</h2>
+            <div class="row" style="justify-content: space-between; margin-bottom: 10px;">
+              <h2 id="chatHeader" style="margin-bottom: 0;">Select a User to Chat</h2>
+              <div class="row" id="callActionButtons">
+                <button class="small secondary" id="audioCallBtn" type="button" disabled>Audio Call</button>
+                <button class="small purple" id="videoCallBtn" type="button" disabled>Video Call</button>
+              </div>
+            </div>
             <div id="chatMessages" class="chat-box"></div>
             <form id="chatForm" class="row">
               <input id="chatInput" type="text" placeholder="Type a message..." maxlength="300" style="flex: 1;" required />
@@ -474,6 +509,46 @@
         </div>
       </section>
     </main>
+  </div>
+
+  <!-- INCOMING CALL POP-UP -->
+  <div id="incomingCallOverlay" class="call-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="incomingCallTitle">
+    <div class="call-modal">
+      <div class="badge" id="incomingCallTypeBadge">Incoming Call</div>
+      <h2 id="incomingCallTitle" style="margin-top: 10px;">Incoming Call</h2>
+      <p class="muted" id="incomingCallSubtitle" style="margin-bottom: 16px;">Someone is calling you on VibeGram.</p>
+      <div class="row" style="justify-content: flex-end; gap: 10px;">
+        <button class="end-call-btn" id="declineCallBtn" type="button">Decline</button>
+        <button class="ok-btn" id="answerCallBtn" type="button">Answer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ACTIVE CALL MODAL -->
+  <div id="activeCallOverlay" class="call-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="activeCallTitle">
+    <div class="call-modal">
+      <div class="row" style="justify-content: space-between;">
+        <div>
+          <h2 id="activeCallTitle" style="margin-bottom: 2px;">In Call</h2>
+          <div class="muted" id="activeCallStatus">Connecting...</div>
+        </div>
+        <span class="badge" id="activeCallTimer">00:00</span>
+      </div>
+      <div class="video-stage">
+        <video id="remoteVideo" autoplay playsinline></video>
+        <video id="localVideo" autoplay playsinline muted></video>
+        <div id="audioCallPlaceholder" class="audio-placeholder hidden">
+          <div class="badge">Live Voice Call</div>
+          <strong id="audioCallPeerName" style="font-size: 1.15rem;">Connected</strong>
+          <div class="muted">Audio stream active</div>
+        </div>
+      </div>
+      <div class="row" style="justify-content: center; gap: 10px;">
+        <button class="secondary" id="toggleMuteBtn" type="button">Mute</button>
+        <button class="secondary" id="toggleCameraBtn" type="button">Camera Off</button>
+        <button class="end-call-btn" id="endCallBtn" type="button">End Call</button>
+      </div>
+    </div>
   </div>
 
   <script>
@@ -536,6 +611,7 @@
       doc,
       getDoc,
       setDoc,
+      updateDoc,
       deleteDoc,
       collection,
       onSnapshot
@@ -552,6 +628,12 @@
     };
 
     const VAPID_KEY = "BLx4oeHtwcicpTFD7h9Lh69xYD-0v0zOuQRY-0N-gQhTEKvj28alcfpQJV2xh4o9dExeZNNBBQYuunN_mlapFo";
+    const RTC_CONFIG = {
+      iceServers: [
+        { urls: "stun:stun.l.google.com:19302" },
+        { urls: "stun:stun1.l.google.com:19302" }
+      ]
+    };
 
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
@@ -575,6 +657,19 @@
     let expandedReelComments = new Set();
     let showAllSearchUsers = false;
 
+    // WebRTC call state
+    let callUnsubscribe = null;
+    let currentCallId = null;
+    let currentCallData = null;
+    let incomingCallDoc = null;
+    let peerConnection = null;
+    let localStream = null;
+    let addedIceCandidateIds = new Set();
+    let isMuted = false;
+    let isCameraOff = false;
+    let callTimerInterval = null;
+    let callSeconds = 0;
+
     const authView = document.getElementById("authView");
     const appView = document.getElementById("appView");
     const showLoginBtn = document.getElementById("showLoginBtn");
@@ -585,6 +680,16 @@
     const meBadge = document.getElementById("meBadge");
     const switchAccountBtn = document.getElementById("switchAccountBtn");
     const syncBadge = document.getElementById("syncBadge");
+
+    const audioCallBtn = document.getElementById("audioCallBtn");
+    const videoCallBtn = document.getElementById("videoCallBtn");
+    const incomingCallOverlay = document.getElementById("incomingCallOverlay");
+    const activeCallOverlay = document.getElementById("activeCallOverlay");
+    const localVideo = document.getElementById("localVideo");
+    const remoteVideo = document.getElementById("remoteVideo");
+    const audioCallPlaceholder = document.getElementById("audioCallPlaceholder");
+    const toggleMuteBtn = document.getElementById("toggleMuteBtn");
+    const toggleCameraBtn = document.getElementById("toggleCameraBtn");
 
     function setAuthMode(mode) {
       const isLogin = mode === "login";
@@ -616,6 +721,29 @@
       const hrs = Math.floor(mins / 60);
       if (hrs < 24) return `${hrs}h ago`;
       return `${Math.floor(hrs / 24)}d ago`;
+    }
+
+    function formatDuration(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, "0");
+      const s = String(sec % 60).padStart(2, "0");
+      return `${m}:${s}`;
+    }
+
+    function startCallTimer() {
+      stopCallTimer();
+      callSeconds = 0;
+      document.getElementById("activeCallTimer").textContent = "00:00";
+      callTimerInterval = setInterval(() => {
+        callSeconds += 1;
+        document.getElementById("activeCallTimer").textContent = formatDuration(callSeconds);
+      }, 1000);
+    }
+
+    function stopCallTimer() {
+      if (callTimerInterval) {
+        clearInterval(callTimerInterval);
+        callTimerInterval = null;
+      }
     }
 
     async function hashPin(pin) {
@@ -889,7 +1017,7 @@
 
     function bindCollection(colName, onData) {
       onData(readLocalCollection(colName));
-      onSnapshot(
+      return onSnapshot(
         collection(db, colName),
         (snap) => {
           syncBadge.textContent = "Synced · Firestore";
@@ -936,6 +1064,264 @@
         }
       } catch {}
     }
+
+    // WEBRTC CALLING (AUDIO & VIDEO)
+    async function acquireLocalMedia(callType) {
+      const constraints = callType === "video"
+        ? { audio: true, video: { facingMode: "user" } }
+        : { audio: true, video: false };
+      localStream = await navigator.mediaDevices.getUserMedia(constraints);
+      isMuted = false;
+      isCameraOff = callType !== "video";
+      toggleMuteBtn.textContent = "Mute";
+      toggleCameraBtn.classList.toggle("hidden", callType !== "video");
+      toggleCameraBtn.textContent = "Camera Off";
+
+      localVideo.srcObject = localStream;
+      localVideo.classList.toggle("hidden", callType !== "video");
+      audioCallPlaceholder.classList.toggle("hidden", callType === "video");
+    }
+
+    function createPeerConnection(callId, role) {
+      const pc = new RTCPeerConnection(RTC_CONFIG);
+      if (localStream) {
+        localStream.getTracks().forEach((track) => pc.addTrack(track, localStream));
+      }
+
+      pc.ontrack = (event) => {
+        const [stream] = event.streams || [];
+        if (stream) {
+          remoteVideo.srcObject = stream;
+          remoteVideo.play().catch(() => {});
+        }
+      };
+
+      pc.onicecandidate = async (event) => {
+        if (!event.candidate || !callId) return;
+        const field = role === "caller" ? "callerCandidates" : "calleeCandidates";
+        const candidateId = `${role}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        try {
+          await setDoc(doc(db, "vgCalls", callId, field, candidateId), event.candidate.toJSON());
+        } catch {}
+      };
+
+      return pc;
+    }
+
+    function cleanupCallMedia(hideOverlays = true) {
+      stopCallTimer();
+      if (callUnsubscribe) {
+        callUnsubscribe();
+        callUnsubscribe = null;
+      }
+      if (peerConnection) {
+        peerConnection.ontrack = null;
+        peerConnection.onicecandidate = null;
+        peerConnection.close();
+        peerConnection = null;
+      }
+      if (localStream) {
+        localStream.getTracks().forEach((t) => t.stop());
+        localStream = null;
+      }
+      localVideo.srcObject = null;
+      remoteVideo.srcObject = null;
+      addedIceCandidateIds.clear();
+      currentCallId = null;
+      currentCallData = null;
+      incomingCallDoc = null;
+      isMuted = false;
+      isCameraOff = false;
+
+      if (hideOverlays) {
+        incomingCallOverlay.classList.add("hidden");
+        activeCallOverlay.classList.add("hidden");
+      }
+    }
+
+    function listenToCallDocument(callId, role) {
+      if (callUnsubscribe) callUnsubscribe();
+      const callRef = doc(db, "vgCalls", callId);
+      const remoteCandCol = collection(db, "vgCalls", callId, role === "caller" ? "calleeCandidates" : "callerCandidates");
+
+      const unsubCall = onSnapshot(callRef, async (snap) => {
+        if (!snap.exists()) return;
+        const data = snap.data();
+        currentCallData = data;
+
+        if (data.status === "declined" || data.status === "ended") {
+          document.getElementById("activeCallStatus").textContent =
+            data.status === "declined" ? "Call declined" : "Call ended";
+          setTimeout(() => cleanupCallMedia(true), 700);
+          return;
+        }
+
+        if (role === "caller" && data.answer && peerConnection && !peerConnection.currentRemoteDescription) {
+          await peerConnection.setRemoteDescription(new RTCSessionDescription(data.answer));
+          document.getElementById("activeCallStatus").textContent = "Connected";
+          startCallTimer();
+        }
+      });
+
+      const unsubCand = onSnapshot(remoteCandCol, async (snap) => {
+        if (!peerConnection) return;
+        for (const change of snap.docChanges()) {
+          if (change.type !== "added") continue;
+          const cid = change.doc.id;
+          if (addedIceCandidateIds.has(cid)) continue;
+          addedIceCandidateIds.add(cid);
+          try {
+            await peerConnection.addIceCandidate(new RTCIceCandidate(change.doc.data()));
+          } catch {}
+        }
+      });
+
+      callUnsubscribe = () => {
+        unsubCall();
+        unsubCand();
+      };
+    }
+
+    async function startOutgoingCall(callType) {
+      if (isCurrentUserSuspended() || !me || !activeChatPartner) return;
+      if (!navigator.mediaDevices?.getUserMedia || typeof RTCPeerConnection === "undefined") {
+        document.getElementById("chatStatus").className = "err";
+        document.getElementById("chatStatus").textContent = "Calls require HTTPS and a browser with WebRTC support.";
+        return;
+      }
+
+      cleanupCallMedia(true);
+      const callId = `call_${Date.now()}_${me.userId}__${activeChatPartner.userId}`;
+      currentCallId = callId;
+
+      try {
+        await acquireLocalMedia(callType);
+        peerConnection = createPeerConnection(callId, "caller");
+
+        document.getElementById("activeCallTitle").textContent =
+          `${callType === "video" ? "Video Call" : "Audio Call"} · ${activeChatPartner.name}`;
+        document.getElementById("activeCallStatus").textContent = "Ringing...";
+        document.getElementById("audioCallPeerName").textContent = `${activeChatPartner.name} (@${activeChatPartner.userId})`;
+        activeCallOverlay.classList.remove("hidden");
+
+        const offer = await peerConnection.createOffer();
+        await peerConnection.setLocalDescription(offer);
+
+        await setDoc(doc(db, "vgCalls", callId), {
+          id: callId,
+          callerId: me.userId,
+          callerName: me.name,
+          calleeId: activeChatPartner.userId,
+          calleeName: activeChatPartner.name,
+          callType,
+          status: "ringing",
+          offer: { type: offer.type, sdp: offer.sdp },
+          answer: null,
+          createdAt: Date.now()
+        });
+
+        listenToCallDocument(callId, "caller");
+      } catch (err) {
+        cleanupCallMedia(true);
+        document.getElementById("chatStatus").className = "err";
+        document.getElementById("chatStatus").textContent = err?.message || "Could not start call. Check mic/camera permission.";
+      }
+    }
+
+    function bindIncomingCallWatcher() {
+      if (!me) return;
+      return onSnapshot(collection(db, "vgCalls"), (snap) => {
+        if (currentCallId) return;
+        const ringing = snap.docs
+          .map((d) => ({ id: d.id, ...d.data() }))
+          .filter((c) => c.calleeId === me.userId && c.status === "ringing")
+          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0];
+
+        if (!ringing) {
+          incomingCallDoc = null;
+          incomingCallOverlay.classList.add("hidden");
+          return;
+        }
+
+        incomingCallDoc = ringing;
+        const isVideo = ringing.callType === "video";
+        document.getElementById("incomingCallTypeBadge").textContent = isVideo ? "Incoming Video Call" : "Incoming Audio Call";
+        document.getElementById("incomingCallTitle").textContent = `${ringing.callerName || ringing.callerId} is calling`;
+        document.getElementById("incomingCallSubtitle").textContent = `@${ringing.callerId} · Tap Answer to connect live or Decline to cut the call.`;
+        incomingCallOverlay.classList.remove("hidden");
+      });
+    }
+
+    document.getElementById("answerCallBtn").addEventListener("click", async () => {
+      if (!incomingCallDoc || !me) return;
+      const callDoc = incomingCallDoc;
+      incomingCallOverlay.classList.add("hidden");
+      currentCallId = callDoc.id;
+
+      try {
+        await acquireLocalMedia(callDoc.callType || "audio");
+        peerConnection = createPeerConnection(callDoc.id, "callee");
+
+        document.getElementById("activeCallTitle").textContent =
+          `${callDoc.callType === "video" ? "Video Call" : "Audio Call"} · ${callDoc.callerName || callDoc.callerId}`;
+        document.getElementById("activeCallStatus").textContent = "Connected";
+        document.getElementById("audioCallPeerName").textContent = `${callDoc.callerName || callDoc.callerId} (@${callDoc.callerId})`;
+        activeCallOverlay.classList.remove("hidden");
+
+        await peerConnection.setRemoteDescription(new RTCSessionDescription(callDoc.offer));
+        const answer = await peerConnection.createAnswer();
+        await peerConnection.setLocalDescription(answer);
+
+        await updateDoc(doc(db, "vgCalls", callDoc.id), {
+          status: "answered",
+          answer: { type: answer.type, sdp: answer.sdp },
+          answeredAt: Date.now()
+        });
+
+        startCallTimer();
+        listenToCallDocument(callDoc.id, "callee");
+      } catch (err) {
+        cleanupCallMedia(true);
+        alert(err?.message || "Could not answer call.");
+      }
+    });
+
+    document.getElementById("declineCallBtn").addEventListener("click", async () => {
+      if (!incomingCallDoc) return;
+      const callId = incomingCallDoc.id;
+      incomingCallOverlay.classList.add("hidden");
+      incomingCallDoc = null;
+      try {
+        await updateDoc(doc(db, "vgCalls", callId), { status: "declined", endedAt: Date.now() });
+      } catch {}
+    });
+
+    document.getElementById("endCallBtn").addEventListener("click", async () => {
+      const callId = currentCallId;
+      cleanupCallMedia(true);
+      if (callId) {
+        try {
+          await updateDoc(doc(db, "vgCalls", callId), { status: "ended", endedAt: Date.now() });
+        } catch {}
+      }
+    });
+
+    toggleMuteBtn.addEventListener("click", () => {
+      if (!localStream) return;
+      isMuted = !isMuted;
+      localStream.getAudioTracks().forEach((t) => { t.enabled = !isMuted; });
+      toggleMuteBtn.textContent = isMuted ? "Unmute" : "Mute";
+    });
+
+    toggleCameraBtn.addEventListener("click", () => {
+      if (!localStream) return;
+      isCameraOff = !isCameraOff;
+      localStream.getVideoTracks().forEach((t) => { t.enabled = !isCameraOff; });
+      toggleCameraBtn.textContent = isCameraOff ? "Camera On" : "Camera Off";
+    });
+
+    audioCallBtn.addEventListener("click", () => startOutgoingCall("audio"));
+    videoCallBtn.addEventListener("click", () => startOutgoingCall("video"));
 
     // NOTIFICATIONS HELPERS
     async function createNotification({ recipientId, actorId, type, message, targetId = "" }) {
@@ -1047,7 +1433,12 @@
       appView.querySelectorAll("form button[type='submit'], [data-follow]").forEach((btn) => {
         btn.disabled = suspended;
       });
+      const canCall = !suspended && Boolean(activeChatPartner);
+      audioCallBtn.disabled = !canCall;
+      videoCallBtn.disabled = !canCall;
     }
+
+    let stopIncomingCalls = null;
 
     function startSession(user) {
       me = user;
@@ -1136,10 +1527,18 @@
         enforceSuspensionState();
       });
 
+      if (stopIncomingCalls) stopIncomingCalls();
+      stopIncomingCalls = bindIncomingCallWatcher();
+
       registerPushToken(user.userId);
     }
 
     switchAccountBtn.addEventListener("click", () => {
+      cleanupCallMedia(true);
+      if (stopIncomingCalls) {
+        stopIncomingCalls();
+        stopIncomingCalls = null;
+      }
       writeSavedSession(null);
       me = null;
       activeChatPartner = null;
@@ -1996,10 +2395,13 @@
       const header = document.getElementById("chatHeader");
       if (!me || !activeChatPartner) {
         header.textContent = "Select a Real User to Chat";
-        box.innerHTML = `<p class="muted">Pick a registered user on the left to start chatting.</p>`;
+        audioCallBtn.disabled = true;
+        videoCallBtn.disabled = true;
+        box.innerHTML = `<p class="muted">Pick a registered user on the left to start chatting or calling.</p>`;
         return;
       }
       header.textContent = `Chat with ${activeChatPartner.name} (@${activeChatPartner.userId})`;
+      enforceSuspensionState();
       const key = threadKey(me.userId, activeChatPartner.userId);
       const msgs = allChats.filter((m) => m.thread === key);
       if (!msgs.length) {
