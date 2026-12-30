@@ -182,7 +182,7 @@
       border-radius: 12px; padding: 12px; margin-bottom: 10px;
     }
     .chat-box {
-      height: 260px; overflow-y: auto; background: var(--surface-2);
+      height: 280px; overflow-y: auto; background: var(--surface-2);
       border: 1px solid var(--border); border-radius: 12px; padding: 10px; margin-bottom: 10px;
     }
     .bubble {
@@ -190,6 +190,16 @@
       background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(148, 163, 184, 0.15);
     }
     .bubble.mine { border-color: rgba(56, 189, 248, 0.45); }
+    .bubble img {
+      max-width: 100%; max-height: 240px; object-fit: contain;
+      border-radius: 8px; margin-top: 6px; display: block; background: #000;
+    }
+    .bubble audio {
+      width: 100%; margin-top: 6px; height: 36px;
+    }
+    .chat-media-row {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px;
+    }
     .call-overlay {
       position: fixed; inset: 0; background: rgba(4, 7, 15, 0.86);
       backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center;
@@ -486,8 +496,8 @@
       <section id="chatTab" class="tab-panel hidden">
         <div class="grid-2">
           <div class="card">
-            <h2>Real Users</h2>
-            <p class="muted" style="margin-bottom: 10px;">Select a real registered user to chat with. A dot marks users who messaged you.</p>
+            <h2>Following</h2>
+            <p class="muted" style="margin-bottom: 10px;">Only accounts you follow appear here. A dot marks users who messaged you.</p>
             <div id="chatUserList"></div>
           </div>
 
@@ -500,8 +510,22 @@
               </div>
             </div>
             <div id="chatMessages" class="chat-box"></div>
+
+            <div class="chat-media-row">
+              <label class="small secondary" for="chatPhotoInput" style="margin: 0; cursor: pointer; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text);">
+                Photo
+              </label>
+              <input id="chatPhotoInput" type="file" accept="image/*" class="hidden" />
+              <span id="chatPhotoName" class="muted">No photo selected</span>
+              <button class="small secondary hidden" id="clearChatPhotoBtn" type="button">Remove</button>
+
+              <button class="small secondary" id="recordVoiceBtn" type="button">Record Voice</button>
+              <span id="voiceDraftBadge" class="badge hidden">Voice ready</span>
+              <button class="small secondary hidden" id="clearVoiceBtn" type="button">Discard Voice</button>
+            </div>
+
             <form id="chatForm" class="row">
-              <input id="chatInput" type="text" placeholder="Type a message..." maxlength="300" style="flex: 1;" required />
+              <input id="chatInput" type="text" placeholder="Type a message (or attach photo/voice)..." maxlength="300" style="flex: 1;" />
               <button type="submit">Send</button>
             </form>
             <div id="chatStatus" class="err"></div>
@@ -657,6 +681,13 @@
     let expandedReelComments = new Set();
     let showAllSearchUsers = false;
 
+    // Chat media drafts (photo + voice note)
+    let pendingChatPhotoDataUrl = "";
+    let pendingVoiceDataUrl = "";
+    let mediaRecorder = null;
+    let voiceChunks = [];
+    let isRecordingVoice = false;
+
     // WebRTC call state
     let callUnsubscribe = null;
     let currentCallId = null;
@@ -680,6 +711,13 @@
     const meBadge = document.getElementById("meBadge");
     const switchAccountBtn = document.getElementById("switchAccountBtn");
     const syncBadge = document.getElementById("syncBadge");
+
+    const chatPhotoInput = document.getElementById("chatPhotoInput");
+    const chatPhotoName = document.getElementById("chatPhotoName");
+    const clearChatPhotoBtn = document.getElementById("clearChatPhotoBtn");
+    const recordVoiceBtn = document.getElementById("recordVoiceBtn");
+    const voiceDraftBadge = document.getElementById("voiceDraftBadge");
+    const clearVoiceBtn = document.getElementById("clearVoiceBtn");
 
     const audioCallBtn = document.getElementById("audioCallBtn");
     const videoCallBtn = document.getElementById("videoCallBtn");
@@ -935,6 +973,15 @@
     document.querySelectorAll(".tab-btn").forEach((btn) => {
       btn.addEventListener("click", () => openTab(btn.dataset.tab));
     });
+
+    function getFollowedUserIds() {
+      if (!me) return new Set();
+      return new Set(
+        allFollows
+          .filter((f) => f.followerId === me.userId)
+          .map((f) => f.followingId)
+      );
+    }
 
     function openChatWithUser(targetUserId) {
       const target = allUsers.find((x) => x.userId === targetUserId);
@@ -1231,6 +1278,11 @@
     function bindIncomingCallWatcher() {
       if (!me) return;
       return onSnapshot(collection(db, "vgCalls"), (snap) => {
+        if (isCurrentUserSuspended()) {
+          incomingCallDoc = null;
+          incomingCallOverlay.classList.add("hidden");
+          return;
+        }
         if (currentCallId) return;
         const ringing = snap.docs
           .map((d) => ({ id: d.id, ...d.data() }))
@@ -1253,7 +1305,7 @@
     }
 
     document.getElementById("answerCallBtn").addEventListener("click", async () => {
-      if (!incomingCallDoc || !me) return;
+      if (isCurrentUserSuspended() || !incomingCallDoc || !me) return;
       const callDoc = incomingCallDoc;
       incomingCallOverlay.classList.add("hidden");
       currentCallId = callDoc.id;
@@ -1418,19 +1470,21 @@
       let banner = document.getElementById("suspendedBanner");
 
       if (suspended) {
+        incomingCallDoc = null;
+        incomingCallOverlay.classList.add("hidden");
         if (!banner) {
           banner = document.createElement("div");
           banner.id = "suspendedBanner";
           banner.className = "card";
           banner.style.borderColor = "rgba(239, 68, 68, 0.6)";
-          banner.innerHTML = `<strong style="color:#fca5a5;">Account Suspended:</strong> <span class="muted">Your account has been suspended after a report review. Posting, following, and messaging are disabled.</span>`;
+          banner.innerHTML = `<strong style="color:#fca5a5;">Account Suspended:</strong> <span class="muted">Your account has been suspended after a report review. Posting, following, calling, and messaging are disabled.</span>`;
           appView.prepend(banner);
         }
       } else if (banner) {
         banner.remove();
       }
 
-      appView.querySelectorAll("form button[type='submit'], [data-follow]").forEach((btn) => {
+      appView.querySelectorAll("form button[type='submit'], [data-follow], #recordVoiceBtn").forEach((btn) => {
         btn.disabled = suspended;
       });
       const canCall = !suspended && Boolean(activeChatPartner);
@@ -1508,6 +1562,7 @@
       bindCollection("vgFollows", (docs) => {
         allFollows = docs;
         renderSearchAndFollow();
+        renderChatUsers();
       });
 
       bindCollection("vgNotifications", (docs) => {
@@ -2233,6 +2288,10 @@
       const exists = allFollows.some((f) => f.followerId === me.userId && f.followingId === targetUserId);
       if (exists) {
         await removeDoc("vgFollows", edgeId);
+        if (activeChatPartner?.userId === targetUserId) {
+          activeChatPartner = null;
+          renderChatMessages();
+        }
       } else {
         await saveDoc("vgFollows", edgeId, {
           followerId: me.userId,
@@ -2325,7 +2384,7 @@
 
     document.getElementById("userSearchInput").addEventListener("input", renderSearchAndFollow);
 
-    // UNREAD CHAT INDICATORS
+    // UNREAD CHAT INDICATORS & FOLLOWED-ONLY CHAT LIST
     function getUnreadFromSender(senderUserId) {
       if (!me) return 0;
       return allChats.filter(
@@ -2351,18 +2410,24 @@
       if (!me) return;
       const list = document.getElementById("chatUserList");
       const chatTabDot = document.getElementById("chatTabDot");
-      const realUsers = allUsers.filter((u) => u.userId !== me.userId);
+      const followedIds = getFollowedUserIds();
+      const followedUsers = allUsers.filter((u) => u.userId !== me.userId && followedIds.has(u.userId));
 
-      const hasAnyUnread = realUsers.some((u) => getUnreadFromSender(u.userId) > 0);
+      if (activeChatPartner && !followedIds.has(activeChatPartner.userId)) {
+        activeChatPartner = null;
+        renderChatMessages();
+      }
+
+      const hasAnyUnread = followedUsers.some((u) => getUnreadFromSender(u.userId) > 0);
       if (chatTabDot) {
         chatTabDot.classList.toggle("hidden", !hasAnyUnread);
       }
 
-      if (!realUsers.length) {
-        list.innerHTML = `<p class="muted">No other real accounts registered yet.</p>`;
+      if (!followedUsers.length) {
+        list.innerHTML = `<p class="muted">You aren't following anyone yet. Go to <strong>Search &amp; Follow</strong> to follow accounts first.</p>`;
         return;
       }
-      list.innerHTML = realUsers
+      list.innerHTML = followedUsers
         .map((u) => {
           const selected = activeChatPartner?.userId === u.userId;
           const unreadCount = getUnreadFromSender(u.userId);
@@ -2394,10 +2459,10 @@
       const box = document.getElementById("chatMessages");
       const header = document.getElementById("chatHeader");
       if (!me || !activeChatPartner) {
-        header.textContent = "Select a Real User to Chat";
+        header.textContent = "Select a Followed User to Chat";
         audioCallBtn.disabled = true;
         videoCallBtn.disabled = true;
-        box.innerHTML = `<p class="muted">Pick a registered user on the left to start chatting or calling.</p>`;
+        box.innerHTML = `<p class="muted">Pick someone you follow on the left to chat, send photos/voice notes, or call.</p>`;
         return;
       }
       header.textContent = `Chat with ${activeChatPartner.name} (@${activeChatPartner.userId})`;
@@ -2405,19 +2470,129 @@
       const key = threadKey(me.userId, activeChatPartner.userId);
       const msgs = allChats.filter((m) => m.thread === key);
       if (!msgs.length) {
-        box.innerHTML = `<p class="muted">No messages yet. Say hello!</p>`;
+        box.innerHTML = `<p class="muted">No messages yet. Say hello, send a photo, or record a voice note.</p>`;
         return;
       }
       box.innerHTML = msgs
         .map((m) => `
           <div class="bubble ${m.senderId === me.userId ? "mine" : ""}">
             <div class="muted">@${esc(m.senderId)}</div>
-            <div>${esc(m.text)}</div>
+            ${m.text ? `<div>${esc(m.text)}</div>` : ""}
+            ${m.imageUrl ? `<img src="${esc(m.imageUrl)}" alt="Shared photo" />` : ""}
+            ${m.audioUrl ? `<audio controls playsinline preload="metadata" src="${esc(m.audioUrl)}"></audio>` : ""}
           </div>
         `)
         .join("");
       box.scrollTop = box.scrollHeight;
     }
+
+    // CHAT PHOTO & VOICE RECORDING
+    function resetChatMediaDrafts() {
+      pendingChatPhotoDataUrl = "";
+      pendingVoiceDataUrl = "";
+      chatPhotoInput.value = "";
+      chatPhotoName.textContent = "No photo selected";
+      clearChatPhotoBtn.classList.add("hidden");
+      voiceDraftBadge.classList.add("hidden");
+      clearVoiceBtn.classList.add("hidden");
+    }
+
+    chatPhotoInput.addEventListener("change", async () => {
+      const file = chatPhotoInput.files?.[0];
+      if (!file) return;
+      try {
+        pendingChatPhotoDataUrl = await compressImageFile(file, 900, 0.72);
+        if (pendingChatPhotoDataUrl.length > 750000) {
+          pendingChatPhotoDataUrl = "";
+          chatPhotoInput.value = "";
+          document.getElementById("chatStatus").className = "err";
+          document.getElementById("chatStatus").textContent = "Photo is too large for chat. Choose a smaller image.";
+          return;
+        }
+        chatPhotoName.textContent = file.name;
+        clearChatPhotoBtn.classList.remove("hidden");
+      } catch (err) {
+        document.getElementById("chatStatus").className = "err";
+        document.getElementById("chatStatus").textContent = err?.message || "Could not load photo.";
+      }
+    });
+
+    clearChatPhotoBtn.addEventListener("click", () => {
+      pendingChatPhotoDataUrl = "";
+      chatPhotoInput.value = "";
+      chatPhotoName.textContent = "No photo selected";
+      clearChatPhotoBtn.classList.add("hidden");
+    });
+
+    recordVoiceBtn.addEventListener("click", async () => {
+      const statusEl = document.getElementById("chatStatus");
+      statusEl.textContent = "";
+      if (isCurrentUserSuspended()) return;
+
+      if (!isRecordingVoice) {
+        if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+          statusEl.className = "err";
+          statusEl.textContent = "Voice recording is not supported in this browser.";
+          return;
+        }
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          voiceChunks = [];
+          const preferredType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+            ? "audio/webm;codecs=opus"
+            : (MediaRecorder.isTypeSupported("audio/mp4") ? "audio/mp4" : "");
+          mediaRecorder = preferredType ? new MediaRecorder(stream, { mimeType: preferredType }) : new MediaRecorder(stream);
+
+          mediaRecorder.ondataavailable = (ev) => {
+            if (ev.data && ev.data.size > 0) voiceChunks.push(ev.data);
+          };
+
+          mediaRecorder.onstop = () => {
+            stream.getTracks().forEach((t) => t.stop());
+            const blob = new Blob(voiceChunks, { type: mediaRecorder.mimeType || "audio/webm" });
+            const reader = new FileReader();
+            reader.onload = () => {
+              const dataUrl = String(reader.result || "");
+              if (dataUrl.length > 750000) {
+                pendingVoiceDataUrl = "";
+                voiceDraftBadge.classList.add("hidden");
+                clearVoiceBtn.classList.add("hidden");
+                statusEl.className = "err";
+                statusEl.textContent = "Voice note too long for Firestore. Record a shorter clip.";
+                return;
+              }
+              pendingVoiceDataUrl = dataUrl;
+              voiceDraftBadge.classList.remove("hidden");
+              clearVoiceBtn.classList.remove("hidden");
+            };
+            reader.readAsDataURL(blob);
+          };
+
+          mediaRecorder.start();
+          isRecordingVoice = true;
+          recordVoiceBtn.textContent = "Stop Voice";
+          recordVoiceBtn.classList.add("end-call-btn");
+          recordVoiceBtn.classList.remove("secondary");
+        } catch (err) {
+          statusEl.className = "err";
+          statusEl.textContent = err?.message || "Microphone permission denied.";
+        }
+      } else {
+        isRecordingVoice = false;
+        recordVoiceBtn.textContent = "Record Voice";
+        recordVoiceBtn.classList.remove("end-call-btn");
+        recordVoiceBtn.classList.add("secondary");
+        try {
+          mediaRecorder?.stop();
+        } catch {}
+      }
+    });
+
+    clearVoiceBtn.addEventListener("click", () => {
+      pendingVoiceDataUrl = "";
+      voiceDraftBadge.classList.add("hidden");
+      clearVoiceBtn.classList.add("hidden");
+    });
 
     document.getElementById("chatForm").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -2427,7 +2602,13 @@
 
       const input = document.getElementById("chatInput");
       const text = input.value.trim();
-      if (!text) return;
+      const imageUrl = pendingChatPhotoDataUrl;
+      const audioUrl = pendingVoiceDataUrl;
+      if (!text && !imageUrl && !audioUrl) {
+        statusEl.className = "err";
+        statusEl.textContent = "Type a message, pick a photo, or record a voice note.";
+        return;
+      }
 
       const id = `msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
       const msgDoc = {
@@ -2436,13 +2617,14 @@
         senderId: me.userId,
         receiverId: activeChatPartner.userId,
         text,
+        imageUrl,
+        audioUrl,
         read: false,
         createdAt: Date.now()
       };
 
       const res = await saveDoc("vgChats", id, msgDoc);
       if (!res.ok) {
-        input.value = text;
         statusEl.className = "err";
         statusEl.textContent = `Message not synced to Firestore: ${res.error}`;
         return;
@@ -2454,6 +2636,7 @@
       renderChatUsers();
 
       input.value = "";
+      resetChatMediaDrafts();
       statusEl.className = "ok";
       statusEl.textContent = "Sent";
       setTimeout(() => {
