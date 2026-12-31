@@ -438,7 +438,7 @@
           <div>
             <div class="card">
               <h2>Account Settings (Username, User ID &amp; Privacy)</h2>
-              <p class="muted">Private accounts require accepting follow requests before others can view posts, stories, or reels.</p>
+              <p class="muted">Private accounts require accepting follow requests before others can view posts, stories, or reels, or chat/call.</p>
               <form id="profileSettingsForm">
                 <label for="editDisplayName">Username / Display Name</label>
                 <input id="editDisplayName" type="text" maxlength="40" required />
@@ -1022,9 +1022,21 @@
       return allFollows.some((f) => f.followerId === me.userId && f.followingId === authorUserId);
     }
 
+    function canMessageOrCall(targetUserId) {
+      if (!me || !targetUserId || targetUserId === me.userId) return false;
+      const target = allUsers.find((u) => u.userId === targetUserId || u.id === targetUserId);
+      const isPrivate = target?.isPrivate === true || target?.privacy === "private";
+      if (!isPrivate) return true;
+      return getFollowedUserIds().has(targetUserId);
+    }
+
     function openChatWithUser(targetUserId) {
       const target = allUsers.find((x) => x.userId === targetUserId);
       if (!target) return;
+      if (!canMessageOrCall(target.userId)) {
+        alert(`@${target.userId} is a private account. Follow them first to chat or call.`);
+        return;
+      }
       activeChatPartner = target;
       document.getElementById("chatStatus").textContent = "";
       openTab("chatTab");
@@ -1270,6 +1282,11 @@
 
     async function startOutgoingCall(callType) {
       if (isCurrentUserSuspended() || !me || !activeChatPartner) return;
+      if (!canMessageOrCall(activeChatPartner.userId)) {
+        document.getElementById("chatStatus").className = "err";
+        document.getElementById("chatStatus").textContent = "You must follow this private account before calling.";
+        return;
+      }
       if (!navigator.mediaDevices?.getUserMedia || typeof RTCPeerConnection === "undefined") {
         document.getElementById("chatStatus").className = "err";
         document.getElementById("chatStatus").textContent = "Calls require HTTPS and a browser with WebRTC support.";
@@ -1602,12 +1619,18 @@
         banner.remove();
       }
 
-      appView.querySelectorAll("form button[type='submit'], [data-follow], #recordVoiceBtn").forEach((btn) => {
+      appView.querySelectorAll("form button[type='submit'], [data-follow]").forEach((btn) => {
         btn.disabled = suspended;
       });
-      const canCall = !suspended && Boolean(activeChatPartner);
-      audioCallBtn.disabled = !canCall;
-      videoCallBtn.disabled = !canCall;
+
+      const blockedByPrivacy = Boolean(activeChatPartner) && !canMessageOrCall(activeChatPartner.userId);
+      const canChatNow = !suspended && Boolean(activeChatPartner) && !blockedByPrivacy;
+
+      audioCallBtn.disabled = !canChatNow;
+      videoCallBtn.disabled = !canChatNow;
+      document.getElementById("chatInput").disabled = !canChatNow;
+      document.getElementById("recordVoiceBtn").disabled = !canChatNow;
+      document.querySelector("#chatForm button[type='submit']").disabled = !canChatNow;
     }
 
     let stopIncomingCalls = null;
@@ -1689,6 +1712,7 @@
         renderReels();
         renderSearchAndFollow();
         renderChatUsers();
+        enforceSuspensionState();
       });
 
       bindCollection("vgFollowRequests", (docs) => {
@@ -2551,6 +2575,7 @@
                 (r) => r.requesterId === me.userId && r.targetUserId === u.userId && r.status === "pending"
               );
               const followLabel = isFollowing ? "Following" : (isRequested ? "Requested" : (isPrivate ? "Request Follow" : "Follow"));
+              const canChat = !isPrivate || isFollowing;
               return `
                 <div class="item-box row" style="justify-content: space-between;">
                   <div>
@@ -2559,7 +2584,7 @@
                   </div>
                   <div class="row">
                     <button class="small ${isFollowing || isRequested ? "secondary" : ""}" data-follow="${esc(u.userId)}" type="button">${followLabel}</button>
-                    <button class="small secondary" data-chat="${esc(u.userId)}" type="button">Chat</button>
+                    <button class="small secondary" data-chat="${esc(u.userId)}" type="button" ${canChat ? "" : 'disabled title="Follow this private account to chat"'}>Chat</button>
                     <button class="small secondary" data-report="${esc(u.userId)}" type="button">Report</button>
                   </div>
                 </div>
@@ -2810,6 +2835,11 @@
       const statusEl = document.getElementById("chatStatus");
       statusEl.textContent = "";
       if (isCurrentUserSuspended()) return;
+      if (activeChatPartner && !canMessageOrCall(activeChatPartner.userId)) {
+        statusEl.className = "err";
+        statusEl.textContent = "You must follow this private account before recording voice messages.";
+        return;
+      }
 
       if (!isRecordingVoice) {
         if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
@@ -2881,6 +2911,11 @@
       const statusEl = document.getElementById("chatStatus");
       statusEl.textContent = "";
       if (isCurrentUserSuspended() || !me || !activeChatPartner) return;
+      if (!canMessageOrCall(activeChatPartner.userId)) {
+        statusEl.className = "err";
+        statusEl.textContent = "You must follow this private account before sending messages.";
+        return;
+      }
 
       const input = document.getElementById("chatInput");
       const text = input.value.trim();
