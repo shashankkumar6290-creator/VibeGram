@@ -432,19 +432,44 @@
         </div>
       </section>
 
-      <!-- TAB 4: SEARCH ACCOUNTS, FOLLOW, SEE FOLLOWERS & REPORT REVIEW -->
+      <!-- TAB 4: ACCOUNT SETTINGS, SEARCH ACCOUNTS, FOLLOW, SEE FOLLOWERS & REPORT REVIEW -->
       <section id="peopleTab" class="tab-panel hidden">
         <div class="grid-2">
-          <div class="card">
-            <h2>Search Accounts & Follow</h2>
-            <p class="muted">Find real registered accounts and follow or message them.</p>
-            <input id="userSearchInput" type="text" placeholder="Search by name or @userid..." style="margin-top: 10px;" />
-            <div id="searchResults" style="margin-top: 12px;"></div>
+          <div>
+            <div class="card">
+              <h2>Account Settings (Username, User ID &amp; Privacy)</h2>
+              <p class="muted">Private accounts require accepting follow requests before others can view posts, stories, or reels.</p>
+              <form id="profileSettingsForm">
+                <label for="editDisplayName">Username / Display Name</label>
+                <input id="editDisplayName" type="text" maxlength="40" required />
+
+                <label for="editUserId">User ID (3+ letters, numbers, or _)</label>
+                <input id="editUserId" type="text" maxlength="24" required />
+
+                <label for="editAccountPrivacy">Account Privacy</label>
+                <select id="editAccountPrivacy">
+                  <option value="public">Public (Anyone can view posts, stories &amp; reels)</option>
+                  <option value="private">Private (Approved followers only)</option>
+                </select>
+
+                <div style="margin-top: 12px;">
+                  <button type="submit">Save Account Settings</button>
+                </div>
+              </form>
+              <div id="profileSettingsStatus"></div>
+            </div>
+
+            <div class="card">
+              <h2>Search Accounts &amp; Follow</h2>
+              <p class="muted">Find real registered accounts and follow or request access.</p>
+              <input id="userSearchInput" type="text" placeholder="Search by name or @userid..." style="margin-top: 10px;" />
+              <div id="searchResults" style="margin-top: 12px;"></div>
+            </div>
           </div>
 
           <div>
             <div class="card">
-              <h2>Followers & Following</h2>
+              <h2>Followers &amp; Following</h2>
               <div class="row" style="margin-bottom: 12px;">
                 <span class="badge">Followers: <strong id="followersCount">0</strong></span>
                 <span class="badge">Following: <strong id="followingCount">0</strong></span>
@@ -481,8 +506,12 @@
         </div>
       </section>
 
-      <!-- TAB 5: NOTIFICATIONS -->
+      <!-- TAB 5: NOTIFICATIONS & FOLLOW REQUESTS -->
       <section id="notificationsTab" class="tab-panel hidden">
+        <div class="card">
+          <h2>Pending Follow Requests</h2>
+          <div id="followRequestsList"></div>
+        </div>
         <div class="card">
           <div class="row" style="justify-content: space-between; margin-bottom: 10px;">
             <h2>Notifications</h2>
@@ -672,6 +701,7 @@
     let allPosts = [];
     let allReels = [];
     let allFollows = [];
+    let allFollowRequests = [];
     let allChats = [];
     let allReports = [];
     let allNotifications = [];
@@ -981,6 +1011,15 @@
           .filter((f) => f.followerId === me.userId)
           .map((f) => f.followingId)
       );
+    }
+
+    function canViewerSeeAuthorContent(authorUserId) {
+      if (!me) return false;
+      if (authorUserId === me.userId) return true;
+      const author = allUsers.find((u) => u.userId === authorUserId || u.id === authorUserId);
+      const isPrivate = author?.isPrivate === true || author?.privacy === "private";
+      if (!isPrivate) return true;
+      return allFollows.some((f) => f.followerId === me.userId && f.followingId === authorUserId);
     }
 
     function openChatWithUser(targetUserId) {
@@ -1401,17 +1440,87 @@
         .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     }
 
+    function renderFollowRequests() {
+      const box = document.getElementById("followRequestsList");
+      if (!me || !box) return;
+      const pending = allFollowRequests.filter(
+        (r) => r.targetUserId === me.userId && r.status === "pending"
+      );
+      if (!pending.length) {
+        box.innerHTML = `<p class="muted">No pending follow requests.</p>`;
+        return;
+      }
+      box.innerHTML = pending
+        .map((r) => `
+          <div class="item-box row" style="justify-content: space-between;">
+            <div>
+              <strong>@${esc(r.requesterId)}</strong> <span class="muted">wants to follow your private account</span>
+            </div>
+            <div class="row">
+              <button class="small ok-btn" data-req-accept="${esc(r.id)}" data-from="${esc(r.requesterId)}" type="button">Accept</button>
+              <button class="small danger-btn" data-req-decline="${esc(r.id)}" data-from="${esc(r.requesterId)}" type="button">Decline</button>
+            </div>
+          </div>
+        `)
+        .join("");
+
+      box.querySelectorAll("[data-req-accept]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const reqId = btn.dataset.reqAccept;
+          const requesterId = btn.dataset.from;
+          const edgeId = `${requesterId}__${me.userId}`;
+          await saveDoc("vgFollows", edgeId, {
+            followerId: requesterId,
+            followingId: me.userId,
+            createdAt: Date.now()
+          });
+          await removeDoc("vgFollowRequests", reqId);
+          allFollowRequests = allFollowRequests.filter((x) => x.id !== reqId);
+          renderFollowRequests();
+          await createNotification({
+            recipientId: requesterId,
+            actorId: me.userId,
+            type: "follow_accepted",
+            message: `@${me.userId} accepted your follow request`,
+            targetId: me.userId
+          });
+        });
+      });
+
+      box.querySelectorAll("[data-req-decline]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const reqId = btn.dataset.reqDecline;
+          const requesterId = btn.dataset.from;
+          await removeDoc("vgFollowRequests", reqId);
+          allFollowRequests = allFollowRequests.filter((x) => x.id !== reqId);
+          renderFollowRequests();
+          await createNotification({
+            recipientId: requesterId,
+            actorId: me.userId,
+            type: "follow_declined",
+            message: `@${me.userId} declined your follow request`,
+            targetId: me.userId
+          });
+        });
+      });
+    }
+
     function renderNotifications() {
       const countEl = document.getElementById("unreadNotifCount");
       const listEl = document.getElementById("notificationsList");
       if (!me || !countEl || !listEl) return;
 
+      renderFollowRequests();
+      const pendingReqCount = allFollowRequests.filter(
+        (r) => r.targetUserId === me.userId && r.status === "pending"
+      ).length;
+
       const mine = getMyNotifications();
-      const unreadCount = mine.filter((n) => !n.read).length;
+      const unreadCount = mine.filter((n) => !n.read).length + pendingReqCount;
       countEl.textContent = String(unreadCount);
 
       if (!mine.length) {
-        listEl.innerHTML = `<p class="muted">No notifications yet. You will see alerts here when someone follows you, likes your posts or reels, or when a report you submitted is reviewed.</p>`;
+        listEl.innerHTML = `<p class="muted">No notifications yet. You will see alerts here when someone follows you, sends a follow request, likes your posts or reels, or when a report you submitted is reviewed.</p>`;
         return;
       }
 
@@ -1464,6 +1573,15 @@
       return myRecord?.role === "admin";
     }
 
+    function syncProfileSettingsForm() {
+      if (!me) return;
+      const myRecord = allUsers.find((u) => u.userId === me.userId || u.id === me.userId);
+      document.getElementById("editDisplayName").value = myRecord?.name || me.name || "";
+      document.getElementById("editUserId").value = me.userId || "";
+      const isPrivate = myRecord?.isPrivate === true || myRecord?.privacy === "private";
+      document.getElementById("editAccountPrivacy").value = isPrivate ? "private" : "public";
+    }
+
     function enforceSuspensionState() {
       if (!me) return;
       const suspended = isCurrentUserSuspended();
@@ -1502,9 +1620,14 @@
       switchAccountBtn.classList.remove("hidden");
       authView.classList.add("hidden");
       appView.classList.remove("hidden");
+      syncProfileSettingsForm();
 
       bindCollection("vgUsers", (docs) => {
         allUsers = docs;
+        syncProfileSettingsForm();
+        renderStories();
+        renderPosts();
+        renderReels();
         renderSearchAndFollow();
         renderChatUsers();
         renderAdminReports();
@@ -1561,8 +1684,17 @@
 
       bindCollection("vgFollows", (docs) => {
         allFollows = docs;
+        renderStories();
+        renderPosts();
+        renderReels();
         renderSearchAndFollow();
         renderChatUsers();
+      });
+
+      bindCollection("vgFollowRequests", (docs) => {
+        allFollowRequests = docs;
+        renderSearchAndFollow();
+        renderNotifications();
       });
 
       bindCollection("vgNotifications", (docs) => {
@@ -1587,6 +1719,61 @@
 
       registerPushToken(user.userId);
     }
+
+    // ACCOUNT SETTINGS: USERNAME, USER ID & PUBLIC/PRIVATE
+    document.getElementById("profileSettingsForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const statusEl = document.getElementById("profileSettingsStatus");
+      statusEl.className = "err";
+      statusEl.textContent = "";
+      if (isCurrentUserSuspended() || !me) return;
+
+      const newName = document.getElementById("editDisplayName").value.trim();
+      const newUserId = document.getElementById("editUserId").value.trim().toLowerCase().replace(/[^a-z0-9_]/g, "");
+      const privacy = document.getElementById("editAccountPrivacy").value === "private" ? "private" : "public";
+      const isPrivate = privacy === "private";
+
+      if (!newName || newUserId.length < 3) {
+        statusEl.textContent = "Enter a display name and a 3+ character User ID.";
+        return;
+      }
+
+      const oldUserId = me.userId;
+      const oldRecord = allUsers.find((u) => u.userId === oldUserId || u.id === oldUserId) || {};
+
+      if (newUserId !== oldUserId) {
+        const takenLocal = allUsers.some((u) => u.userId === newUserId);
+        let takenRemote = false;
+        try {
+          const snap = await getDoc(doc(db, "vgUsers", newUserId));
+          takenRemote = snap.exists();
+        } catch {}
+        if (takenLocal || takenRemote) {
+          statusEl.textContent = `User ID @${newUserId} is already taken.`;
+          return;
+        }
+      }
+
+      const updatedProfile = {
+        ...oldRecord,
+        userId: newUserId,
+        name: newName,
+        privacy,
+        isPrivate,
+        updatedAt: Date.now()
+      };
+
+      await saveDoc("vgUsers", newUserId, updatedProfile);
+      if (newUserId !== oldUserId) {
+        await removeDoc("vgUsers", oldUserId);
+      }
+
+      me = { userId: newUserId, name: newName };
+      writeSavedSession(me);
+      meBadge.textContent = `${me.name} (@${me.userId})`;
+      statusEl.className = "ok";
+      statusEl.textContent = `Saved! Account is now ${privacy} (@${newUserId}).`;
+    });
 
     switchAccountBtn.addEventListener("click", () => {
       cleanupCallMedia(true);
@@ -1668,7 +1855,7 @@
           authMsg.textContent = "That User ID is already taken. Switch to Log In instead.";
           return;
         }
-        const profile = { userId, name, pinHash, role: "user", suspended: false, status: "active", createdAt: Date.now() };
+        const profile = { userId, name, pinHash, role: "user", privacy: "public", isPrivate: false, suspended: false, status: "active", createdAt: Date.now() };
         await setDoc(doc(db, "vgUsers", userId), profile);
         startSession({ userId, name });
       } catch {
@@ -1676,7 +1863,7 @@
           authMsg.textContent = "That User ID is already taken. Switch to Log In instead.";
           return;
         }
-        const profile = { id: userId, userId, name, pinHash, role: "user", suspended: false, status: "active", createdAt: Date.now() };
+        const profile = { id: userId, userId, name, pinHash, role: "user", privacy: "public", isPrivate: false, suspended: false, status: "active", createdAt: Date.now() };
         writeLocalCollection("vgUsers", [...localUsers, profile]);
         startSession({ userId, name });
       }
@@ -1836,12 +2023,13 @@
     function renderStories() {
       const bar = document.getElementById("storiesBar");
       const viewer = document.getElementById("storyViewer");
-      if (!allStories.length) {
-        bar.innerHTML = `<p class="muted">No active stories in the last 24 hours.</p>`;
+      const visibleStories = allStories.filter((s) => canViewerSeeAuthorContent(s.userId));
+      if (!visibleStories.length) {
+        bar.innerHTML = `<p class="muted">No visible stories in the last 24 hours.</p>`;
         viewer.classList.add("hidden");
         return;
       }
-      bar.innerHTML = allStories
+      bar.innerHTML = visibleStories
         .map((s) => {
           const hrsLeft = Math.max(1, Math.round((TWENTY_FOUR_HOURS - (Date.now() - s.createdAt)) / 3600000));
           const isMine = s.userId === me?.userId;
@@ -1870,7 +2058,7 @@
 
       bar.querySelectorAll(".story-pill").forEach((el) => {
         el.addEventListener("click", () => {
-          const story = allStories.find((x) => x.id === el.dataset.sid);
+          const story = visibleStories.find((x) => x.id === el.dataset.sid);
           if (!story) return;
           const isMine = story.userId === me?.userId;
           viewer.classList.remove("hidden");
@@ -1992,11 +2180,12 @@
 
     function renderPosts() {
       const list = document.getElementById("postsList");
-      if (!allPosts.length) {
-        list.innerHTML = `<p class="muted">No posts yet. Create one in Upload / Create.</p>`;
+      const visiblePosts = allPosts.filter((p) => canViewerSeeAuthorContent(p.userId));
+      if (!visiblePosts.length) {
+        list.innerHTML = `<p class="muted">No visible posts yet.</p>`;
         return;
       }
-      list.innerHTML = allPosts
+      list.innerHTML = visiblePosts
         .map((p) => {
           const isMine = p.userId === me?.userId;
           const likes = Array.isArray(p.likes) ? p.likes : [];
@@ -2175,13 +2364,14 @@
     }
 
     function renderReels() {
-      document.getElementById("reelsTabCount").textContent = String(allReels.length);
+      const visibleReels = allReels.filter((r) => canViewerSeeAuthorContent(r.userId));
+      document.getElementById("reelsTabCount").textContent = String(visibleReels.length);
       const list = document.getElementById("reelsList");
-      if (!allReels.length) {
-        list.innerHTML = `<div class="item-box"><p class="muted">No reels uploaded yet. Reels will appear here once users upload them.</p></div>`;
+      if (!visibleReels.length) {
+        list.innerHTML = `<div class="item-box"><p class="muted">No visible reels yet.</p></div>`;
         return;
       }
-      list.innerHTML = allReels
+      list.innerHTML = visibleReels
         .map((r) => {
           const isMine = r.userId === me?.userId;
           const likes = Array.isArray(r.likes) ? r.likes : [];
@@ -2292,20 +2482,52 @@
           activeChatPartner = null;
           renderChatMessages();
         }
-      } else {
-        await saveDoc("vgFollows", edgeId, {
-          followerId: me.userId,
-          followingId: targetUserId,
+        return;
+      }
+
+      const targetUser = allUsers.find((u) => u.userId === targetUserId || u.id === targetUserId);
+      const isPrivate = targetUser?.isPrivate === true || targetUser?.privacy === "private";
+      const reqId = `req_${me.userId}__${targetUserId}`;
+
+      if (isPrivate) {
+        const pending = allFollowRequests.some(
+          (r) => r.requesterId === me.userId && r.targetUserId === targetUserId && r.status === "pending"
+        );
+        if (pending) {
+          await removeDoc("vgFollowRequests", reqId);
+          allFollowRequests = allFollowRequests.filter((x) => x.id !== reqId);
+          renderSearchAndFollow();
+          return;
+        }
+        await saveDoc("vgFollowRequests", reqId, {
+          id: reqId,
+          requesterId: me.userId,
+          targetUserId,
+          status: "pending",
           createdAt: Date.now()
         });
         await createNotification({
           recipientId: targetUserId,
           actorId: me.userId,
-          type: "follow",
-          message: `@${me.userId} started following you`,
-          targetId: me.userId
+          type: "follow_request",
+          message: `@${me.userId} requested to follow your private account`,
+          targetId: reqId
         });
+        return;
       }
+
+      await saveDoc("vgFollows", edgeId, {
+        followerId: me.userId,
+        followingId: targetUserId,
+        createdAt: Date.now()
+      });
+      await createNotification({
+        recipientId: targetUserId,
+        actorId: me.userId,
+        type: "follow",
+        message: `@${me.userId} started following you`,
+        targetId: me.userId
+      });
     }
 
     function renderSearchAndFollow() {
@@ -2324,14 +2546,19 @@
           visibleUsers
             .map((u) => {
               const isFollowing = allFollows.some((f) => f.followerId === me.userId && f.followingId === u.userId);
+              const isPrivate = u.isPrivate === true || u.privacy === "private";
+              const isRequested = !isFollowing && allFollowRequests.some(
+                (r) => r.requesterId === me.userId && r.targetUserId === u.userId && r.status === "pending"
+              );
+              const followLabel = isFollowing ? "Following" : (isRequested ? "Requested" : (isPrivate ? "Request Follow" : "Follow"));
               return `
                 <div class="item-box row" style="justify-content: space-between;">
                   <div>
-                    <strong>${esc(u.name)}</strong>
+                    <strong>${esc(u.name)}</strong> <span class="badge">${isPrivate ? "Private" : "Public"}</span>
                     <div class="muted">@${esc(u.userId)}</div>
                   </div>
                   <div class="row">
-                    <button class="small ${isFollowing ? "secondary" : ""}" data-follow="${esc(u.userId)}" type="button">${isFollowing ? "Following" : "Follow"}</button>
+                    <button class="small ${isFollowing || isRequested ? "secondary" : ""}" data-follow="${esc(u.userId)}" type="button">${followLabel}</button>
                     <button class="small secondary" data-chat="${esc(u.userId)}" type="button">Chat</button>
                     <button class="small secondary" data-report="${esc(u.userId)}" type="button">Report</button>
                   </div>
@@ -2455,6 +2682,35 @@
       return [a, b].sort().join("__");
     }
 
+    async function deleteMessageForMe(msgId) {
+      if (!me) return;
+      const msg = allChats.find((m) => m.id === msgId);
+      if (!msg) return;
+      const deletedFor = Array.isArray(msg.deletedFor) ? [...msg.deletedFor] : [];
+      if (!deletedFor.includes(me.userId)) deletedFor.push(me.userId);
+      const updated = { ...msg, deletedFor };
+      allChats = allChats.map((m) => (m.id === msgId ? updated : m));
+      renderChatMessages();
+      await saveDoc("vgChats", msgId, updated);
+    }
+
+    async function deleteMessageForEveryone(msgId) {
+      if (!me) return;
+      const msg = allChats.find((m) => m.id === msgId);
+      if (!msg || msg.senderId !== me.userId) return;
+      const updated = {
+        ...msg,
+        text: "",
+        imageUrl: "",
+        audioUrl: "",
+        deletedForEveryone: true,
+        deletedAt: Date.now()
+      };
+      allChats = allChats.map((m) => (m.id === msgId ? updated : m));
+      renderChatMessages();
+      await saveDoc("vgChats", msgId, updated);
+    }
+
     function renderChatMessages() {
       const box = document.getElementById("chatMessages");
       const header = document.getElementById("chatHeader");
@@ -2468,21 +2724,47 @@
       header.textContent = `Chat with ${activeChatPartner.name} (@${activeChatPartner.userId})`;
       enforceSuspensionState();
       const key = threadKey(me.userId, activeChatPartner.userId);
-      const msgs = allChats.filter((m) => m.thread === key);
+      const msgs = allChats.filter(
+        (m) => m.thread === key && !(Array.isArray(m.deletedFor) && m.deletedFor.includes(me.userId))
+      );
       if (!msgs.length) {
         box.innerHTML = `<p class="muted">No messages yet. Say hello, send a photo, or record a voice note.</p>`;
         return;
       }
       box.innerHTML = msgs
-        .map((m) => `
-          <div class="bubble ${m.senderId === me.userId ? "mine" : ""}">
-            <div class="muted">@${esc(m.senderId)}</div>
-            ${m.text ? `<div>${esc(m.text)}</div>` : ""}
-            ${m.imageUrl ? `<img src="${esc(m.imageUrl)}" alt="Shared photo" />` : ""}
-            ${m.audioUrl ? `<audio controls playsinline preload="metadata" src="${esc(m.audioUrl)}"></audio>` : ""}
-          </div>
-        `)
+        .map((m) => {
+          const isMine = m.senderId === me.userId;
+          if (m.deletedForEveryone) {
+            return `
+              <div class="bubble ${isMine ? "mine" : ""}">
+                <div class="muted">@${esc(m.senderId)} · <em>Message deleted</em></div>
+              </div>
+            `;
+          }
+          return `
+            <div class="bubble ${isMine ? "mine" : ""}">
+              <div class="row" style="justify-content: space-between; gap: 6px;">
+                <span class="muted">@${esc(m.senderId)}</span>
+                <div class="row" style="gap: 4px;">
+                  <button class="small secondary del-for-me-btn" data-del-me="${esc(m.id)}" type="button">Delete for me</button>
+                  ${isMine ? `<button class="small danger-btn del-for-all-btn" data-del-all="${esc(m.id)}" type="button">Delete for everyone</button>` : ""}
+                </div>
+              </div>
+              ${m.text ? `<div style="margin-top: 4px;">${esc(m.text)}</div>` : ""}
+              ${m.imageUrl ? `<img src="${esc(m.imageUrl)}" alt="Shared photo" />` : ""}
+              ${m.audioUrl ? `<audio controls playsinline preload="metadata" src="${esc(m.audioUrl)}"></audio>` : ""}
+            </div>
+          `;
+        })
         .join("");
+
+      box.querySelectorAll(".del-for-me-btn").forEach((btn) => {
+        btn.addEventListener("click", () => deleteMessageForMe(btn.dataset.delMe));
+      });
+      box.querySelectorAll(".del-for-all-btn").forEach((btn) => {
+        btn.addEventListener("click", () => deleteMessageForEveryone(btn.dataset.delAll));
+      });
+
       box.scrollTop = box.scrollHeight;
     }
 
@@ -2619,6 +2901,8 @@
         text,
         imageUrl,
         audioUrl,
+        deletedFor: [],
+        deletedForEveryone: false,
         read: false,
         createdAt: Date.now()
       };
